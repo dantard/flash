@@ -77,6 +77,7 @@ class FlashNotificationService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        stopCallFlash("service destroyed")
         cancelAllRepeats()
         try { unregisterReceiver(userPresentReceiver) } catch (e: Exception) {}
         flashManager.release()
@@ -92,6 +93,7 @@ class FlashNotificationService : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (sbn.key == ringingCallKey) stopCallFlash("call notification removed")
         messageTracker.forget(sbn.key)
         cancelRepeat(sbn.key)
     }
@@ -101,6 +103,13 @@ class FlashNotificationService : NotificationListenerService() {
         if (pkg == packageName) return
         if (AlertState.isPaused(this)) return
         val n = sbn.notification
+
+        // Incoming calls: their notification is "ongoing", so handle them before the filter below.
+        if (n.category == Notification.CATEGORY_CALL) {
+            handleCallNotification(sbn)
+            return
+        }
+
         // Group summaries ("3 new messages") accompany the real notification: skip them.
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         // Ongoing ones (music, calls in progress, downloads) are not new messages.
@@ -158,6 +167,7 @@ class FlashNotificationService : NotificationListenerService() {
 
     /** Paused from the app or the tile: stop what's playing and drop pending repeats. */
     fun onPaused() {
+        stopCallFlash("paused")
         cancelAllRepeats()
         flashManager.stop()
     }
@@ -175,6 +185,63 @@ class FlashNotificationService : NotificationListenerService() {
 
     private fun play(c: FlashConfigData) {
         flashManager.playPattern(c.pattern, c.useFlash, c.useVibration, c.useSound, c.toneHz)
+    }
+
+    // ---- Incoming calls -----------------------------------------------------------------------
+
+    private var ringingCallKey: String? = null
+    private var callFlashStartedAt = 0L
+    private val callHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /**
+     * Ringing vs. in progress: Android 12+ call-style notifications say so explicitly
+     * (EXTRA_CALL_TYPE: 1 = incoming). Otherwise a ringing call has a full-screen intent and no
+     * running call timer.
+     */
+    private fun isRinging(n: Notification): Boolean {
+        val type = n.extras.getInt(EXTRA_CALL_TYPE, -1)
+        if (type != -1) return type == CALL_TYPE_INCOMING
+        val hasTimer = n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
+        return n.fullScreenIntent != null && !hasTimer
+    }
+
+    private fun handleCallNotification(sbn: StatusBarNotification) {
+        val ringing = isRinging(sbn.notification)
+        if (!ringing) {
+            // Answered (now an in-progress call) or otherwise changed.
+            if (sbn.key == ringingCallKey) stopCallFlash("call answered")
+            return
+        }
+        if (!AlertState.isCallFlashOn(this) || ringingCallKey == sbn.key) return
+        Log.d(TAG, "Incoming call from ${sbn.packageName}: flashing")
+        ringingCallKey = sbn.key
+        callFlashStartedAt = SystemClock.elapsedRealtime()
+        // Face down is checked once, when the call starts.
+        if (AlertState.isFaceDownOnly(this)) {
+            faceDownDetector.check { faceDown ->
+                if (faceDown) callFlashLoop() else { Log.d(TAG, "Not face down: no call flash"); ringingCallKey = null }
+            }
+        } else callFlashLoop()
+    }
+
+    /** Plays the call pattern back to back until the call stops ringing (max [CALL_FLASH_MAX_MS]). */
+    private fun callFlashLoop() {
+        if (ringingCallKey == null) return
+        if (AlertState.isPaused(this) ||
+            SystemClock.elapsedRealtime() - callFlashStartedAt > CALL_FLASH_MAX_MS) {
+            stopCallFlash("paused or time limit")
+            return
+        }
+        flashManager.playPattern(CALL_PATTERN.pattern, true, false, false)
+        callHandler.postDelayed({ callFlashLoop() }, CALL_PATTERN.totalMs + 300)
+    }
+
+    private fun stopCallFlash(reason: String) {
+        if (ringingCallKey == null) return
+        Log.d(TAG, "Call flash stopped: $reason")
+        ringingCallKey = null
+        callHandler.removeCallbacksAndMessages(null)
+        flashManager.stop()
     }
 
     // ---- Repeat until seen ------------------------------------------------------------------
@@ -285,6 +352,11 @@ class FlashNotificationService : NotificationListenerService() {
         private const val DEBOUNCE_MS = 1000L
         private const val SCREEN_WAKE_GRACE_MS = 3000L
         const val MAX_REPEATS = 10
+        private const val CALL_FLASH_MAX_MS = 60_000L
+        // Notification.EXTRA_CALL_TYPE / CallStyle.CALL_TYPE_INCOMING (API 31), as literals for older SDKs.
+        private const val EXTRA_CALL_TYPE = "android.callType"
+        private const val CALL_TYPE_INCOMING = 1
+        private val CALL_PATTERN = PatternPreset("Call", listOf(300, 150, 300, 150, 300, 600))
 
         /** Repeat interval choices in minutes (0 = off). */
         val REPEAT_OPTIONS = listOf(0, 1, 2, 5, 10, 15)

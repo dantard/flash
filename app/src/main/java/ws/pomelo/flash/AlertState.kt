@@ -26,6 +26,10 @@ object AlertState {
     fun isFaceDownOnly(context: Context): Boolean = prefs(context).getBoolean("face_down_only", false)
     fun setFaceDownOnly(context: Context, v: Boolean) = prefs(context).edit().putBoolean("face_down_only", v).apply()
 
+    /** Flash while a call is ringing (Phone app, WhatsApp, Telegram... any call notification). */
+    fun isCallFlashOn(context: Context): Boolean = prefs(context).getBoolean("call_flash", false)
+    fun setCallFlashOn(context: Context, v: Boolean) = prefs(context).edit().putBoolean("call_flash", v).apply()
+
     /** Short description of the global conditions, for the status card. */
     fun conditionsSummary(context: Context): String = listOfNotNull(
         if (isScreenOffOnly(context)) "screen off only" else null,

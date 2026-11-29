@@ -53,6 +53,7 @@
 
                     <include android:id="@+id/rowScreenOff" layout="@layout/item_setting_row" />
                     <include android:id="@+id/rowFaceDown" layout="@layout/item_setting_row" />
+                    <include android:id="@+id/rowCallFlash" layout="@layout/item_setting_row" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
