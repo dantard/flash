@@ -48,5 +48,8 @@ object PatternPresets {
     }
 
     /** Display name for a stored pattern string. */
-    fun nameFor(pattern: String?): String = findByPattern(pattern)?.name ?: (pattern ?: "")
+    fun nameFor(pattern: String?): String = findByPattern(pattern)?.name ?: "Custom"
+
+    fun parse(pattern: String?): List<Long> =
+        pattern?.split(",")?.mapNotNull { it.trim().toLongOrNull() }?.filter { it > 0 } ?: emptyList()
 }

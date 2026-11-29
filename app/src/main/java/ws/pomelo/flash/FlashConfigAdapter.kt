@@ -7,6 +7,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.color.MaterialColors
 
 class FlashConfigAdapter(
     private var configs: List<FlashConfig>,
@@ -19,6 +20,8 @@ class FlashConfigAdapter(
         val tvName: TextView = view.findViewById(R.id.tvAppName)
         val tvFilter: TextView = view.findViewById(R.id.tvFilter)
         val tvPattern: TextView = view.findViewById(R.id.tvPattern)
+        val patternView: PatternView = view.findViewById(R.id.patternView)
+        val tvOutputs: TextView = view.findViewById(R.id.tvOutputs)
         val tvInterval: TextView = view.findViewById(R.id.tvInterval)
         val switchEnabled: SwitchCompat = view.findViewById(R.id.switchEnabled)
     }
@@ -35,6 +38,17 @@ class FlashConfigAdapter(
         holder.tvName.text = config.appName
         holder.tvFilter.text = if (config.filterText.isEmpty()) "Filter: [Any]" else "Filter: ${config.filterText}"
         holder.tvPattern.text = "Pattern: ${PatternPresets.nameFor(config.pattern)}"
+        val timings = PatternPresets.parse(config.pattern)
+        holder.patternView.apply {
+            this.timings = timings
+            scaleMs = maxOf(PatternPresets.maxTotalMs, timings.sum())
+            color = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
+        }
+        holder.tvOutputs.text = buildList {
+            if (config.useFlash) add("Flash")
+            if (config.useVibration) add("Vibration")
+            if (config.useSound) add("Beep ${config.toneHz} Hz")
+        }.joinToString(" · ").ifEmpty { "No output" }
         holder.tvInterval.text = "Active: ${config.startTime} - ${config.endTime}"
         
         // Remove listener before setting state to avoid triggering onToggle
