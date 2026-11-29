@@ -9,7 +9,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.ContactsContract
 import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.android.material.textfield.TextInputLayout
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
@@ -47,6 +50,14 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     private lateinit var etFilter: EditText
     private lateinit var etFrom: EditText
+
+    /**
+     * System contact picker: the user picks one contact and we get read access to just that row,
+     * so no READ_CONTACTS permission is needed. Groups and other names are typed by hand.
+     */
+    private val pickContact = registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
+        if (uri != null) addFromName(contactName(uri))
+    }
     private lateinit var patternSelector: View
     private lateinit var selectedPatternRow: View
     private var accentColor = 0
@@ -102,6 +113,11 @@ class ConfigEditorActivity : AppCompatActivity() {
         val tvPackage = findViewById<TextView>(R.id.tvPackageName)
         etFilter = findViewById(R.id.etFilter)
         etFrom = findViewById(R.id.etFrom)
+        findViewById<TextInputLayout>(R.id.tilFrom).setEndIconOnClickListener {
+            try { pickContact.launch(null) } catch (e: Exception) {
+                Snackbar.make(etFrom, "No contacts app available: type the name instead", Snackbar.LENGTH_SHORT).show()
+            }
+        }
         patternSelector = findViewById(R.id.patternSelector)
         selectedPatternRow = findViewById(R.id.selectedPatternRow)
         btnPreview = findViewById(R.id.btnPreview)
@@ -198,6 +214,20 @@ class ConfigEditorActivity : AppCompatActivity() {
             }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    private fun contactName(uri: Uri): String? = try {
+        contentResolver.query(uri, arrayOf(ContactsContract.Contacts.DISPLAY_NAME), null, null, null)
+            ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    } catch (e: Exception) { null }
+
+    /** Appends a picked name to the comma-separated list, skipping duplicates. */
+    private fun addFromName(name: String?) {
+        if (name.isNullOrBlank()) return
+        val names = etFrom.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        if (names.any { FilterMatcher.normalize(it) == FilterMatcher.normalize(name) }) return
+        etFrom.setText((names + name).joinToString(", "))
+        etFrom.setSelection(etFrom.text.length)
     }
 
     /** Everything the user can edit, to detect unsaved changes. */

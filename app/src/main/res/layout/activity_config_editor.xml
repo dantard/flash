@@ -83,13 +83,16 @@
 
             <!-- From (sender / chat) -->
             <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilFrom"
                 style="?attr/textInputOutlinedStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
                 android:hint="From (contact or group)"
-                app:endIconMode="clear_text"
-                app:helperText="Separate several names with commas. Leave empty for anyone"
+                app:endIconContentDescription="Pick a contact"
+                app:endIconDrawable="@drawable/ic_person_add"
+                app:endIconMode="custom"
+                app:helperText="Pick a contact, or type names or group names separated by commas. Leave empty for anyone"
                 app:startIconDrawable="@drawable/ic_person">
 
                 <com.google.android.material.textfield.TextInputEditText
