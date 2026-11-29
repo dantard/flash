@@ -29,7 +29,9 @@ import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.ViewCompat
@@ -62,6 +64,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     private lateinit var acRepeat: MaterialAutoCompleteTextView
     private lateinit var btnExactAlarm: View
     private var repeatMinutes = 0
+    private var initialState = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -73,7 +76,13 @@ class ConfigEditorActivity : AppCompatActivity() {
         val toolbar = findViewById<Toolbar>(R.id.toolbar)
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        toolbar.setNavigationOnClickListener { finish() }
+        toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        // Don't silently drop edits on back: ask to save or discard.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (hasUnsavedChanges()) confirmDiscard() else finish()
+            }
+        })
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -144,6 +153,7 @@ class ConfigEditorActivity : AppCompatActivity() {
         if (configId == null) supportActionBar?.title = "New alert"
         btnStart.text = "From $startTime"
         btnEnd.text = "To $endTime"
+        initialState = currentState()
 
         btnStart.setOnClickListener {
             showTimePicker(startTime) { time ->
@@ -178,6 +188,26 @@ class ConfigEditorActivity : AppCompatActivity() {
             }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    /** Everything the user can edit, to detect unsaved changes. */
+    private fun currentState(): String = listOf(
+        etFilter.text.toString(), selectedPattern.pattern, startTime, endTime,
+        cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(),
+        swScreenOff.isChecked, repeatMinutes
+    ).joinToString("|")
+
+    // A new alert is not stored until saved, so always ask.
+    private fun hasUnsavedChanges() = configId == null || currentState() != initialState
+
+    private fun confirmDiscard() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(if (configId == null) "Save this alert?" else "Save changes?")
+            .setMessage(if (configId == null) "The new alert hasn't been saved yet." else "You have changes that haven't been saved.")
+            .setPositiveButton("Save") { _, _ -> saveConfig() }
+            .setNegativeButton("Discard") { _, _ -> finish() }
+            .setNeutralButton("Keep editing", null)
+            .show()
     }
 
     private fun saveConfig() {

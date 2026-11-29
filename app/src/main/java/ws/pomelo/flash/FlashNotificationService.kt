@@ -34,13 +34,31 @@ class FlashNotificationService : NotificationListenerService() {
 
     private class Repeat(val config: FlashConfigData, var count: Int = 0)
 
-    /** Unlocking the phone counts as having seen the notifications: stop all repeats. */
+    /** When the screen last turned on (elapsedRealtime). */
+    @Volatile private var screenOnAt = 0L
+
+    /**
+     * Unlocking the phone counts as having seen the notifications: stop all repeats.
+     * Also tracks when the screen turns on, see [isScreenInUse].
+     */
     private val userPresentReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (repeats.isNotEmpty()) Log.d(TAG, "User present: cancelling ${repeats.size} repeat(s)")
-            cancelAllRepeats()
+            when (intent.action) {
+                Intent.ACTION_SCREEN_ON -> screenOnAt = SystemClock.elapsedRealtime()
+                Intent.ACTION_USER_PRESENT -> {
+                    if (repeats.isNotEmpty()) Log.d(TAG, "User present: cancelling ${repeats.size} repeat(s)")
+                    cancelAllRepeats()
+                }
+            }
         }
     }
+
+    /**
+     * Screen on, and not just because this notification woke it: many phones (Samsung included)
+     * light the screen when a notification arrives, so by the time we check it's already on.
+     */
+    private fun isScreenInUse(): Boolean =
+        powerManager.isInteractive && SystemClock.elapsedRealtime() - screenOnAt > SCREEN_WAKE_GRACE_MS
 
     override fun onCreate() {
         super.onCreate()
@@ -50,7 +68,8 @@ class FlashNotificationService : NotificationListenerService() {
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         ContextCompat.registerReceiver(
-            this, userPresentReceiver, IntentFilter(Intent.ACTION_USER_PRESENT),
+            this, userPresentReceiver,
+            IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_ON) },
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
     }
@@ -119,7 +138,7 @@ class FlashNotificationService : NotificationListenerService() {
             ?: return
 
         if (!isCurrentTimeInRange(config.start, config.end)) return
-        if (config.screenOffOnly && powerManager.isInteractive) {
+        if (config.screenOffOnly && isScreenInUse()) {
             Log.d(TAG, "Screen is on: skipping alert for $pkg")
             return
         }
@@ -166,7 +185,7 @@ class FlashNotificationService : NotificationListenerService() {
         }
 
         // Screen on but locked (e.g. lit by another notification): skip this round if required.
-        if (!(c.screenOffOnly && powerManager.isInteractive)) play(c)
+        if (!(c.screenOffOnly && isScreenInUse())) play(c)
 
         repeat.count++
         if (repeat.count < MAX_REPEATS) scheduleRepeat(key, c.repeatMinutes)
@@ -256,6 +275,7 @@ class FlashNotificationService : NotificationListenerService() {
     companion object {
         private const val TAG = "FlashNotification"
         private const val DEBOUNCE_MS = 1000L
+        private const val SCREEN_WAKE_GRACE_MS = 3000L
         const val MAX_REPEATS = 10
 
         /** Repeat interval choices in minutes (0 = off). */
