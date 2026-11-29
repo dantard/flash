@@ -122,12 +122,12 @@ class SettingsActivity : AppCompatActivity() {
             }
         })
 
-        // Beep volume
+        // Sound volume (beep and tones)
         val rowBeep = findViewById<View>(R.id.rowBeepVolume)
         val beepRow = findViewById<View>(R.id.beepSliderRow)
         val sliderBeep = findViewById<Slider>(R.id.sliderBeep)
         val tvBeep = findViewById<TextView>(R.id.tvBeepPct)
-        setRow(rowBeep, R.drawable.ic_volume, "Own beep volume",
+        setRow(rowBeep, R.drawable.ic_volume, "Own sound volume",
             "Use this volume instead of the alarm volume")
         val sw = rowBeep.findViewById<MaterialSwitch>(R.id.rowSwitch)
         sw.visibility = View.VISIBLE

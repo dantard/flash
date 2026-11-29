@@ -146,7 +146,7 @@ class FlashManager(private val context: Context) {
                     torchLevel = if (isTorchDimmable)
                         (AlertState.torchStrengthPct(context) * maxTorchLevel / 100f).roundToInt().coerceIn(1, maxTorchLevel)
                     else 0
-                    // Own beep volume: temporarily set the alarm stream, restored in finally.
+                    // Own sound volume: temporarily set the alarm stream, restored in finally.
                     if ((track != null || player != null) && AlertState.isBeepVolumeCustom(context)) {
                         try {
                             val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
@@ -154,7 +154,7 @@ class FlashManager(private val context: Context) {
                             savedAlarmVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
                             audioManager.setStreamVolume(AudioManager.STREAM_ALARM, target, 0)
                         } catch (e: Exception) {
-                            Log.e(TAG, "Cannot set beep volume", e)
+                            Log.e(TAG, "Cannot set sound volume", e)
                             savedAlarmVolume = null
                         }
                     }

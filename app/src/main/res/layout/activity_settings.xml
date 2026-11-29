@@ -125,7 +125,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:contentDescription="Beep volume"
+                            android:contentDescription="Sound volume"
                             android:stepSize="5"
                             android:value="80"
                             android:valueFrom="5"
