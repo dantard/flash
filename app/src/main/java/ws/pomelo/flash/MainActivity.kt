@@ -19,6 +19,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import android.view.View
@@ -30,7 +31,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var adapter: FlashConfigAdapter
     private val configs = mutableListOf<FlashConfig>()
-    private lateinit var emptyState: View
+    private lateinit var header: StatusHeaderAdapter
 
     private var promptShownThisSession = false
 
@@ -59,7 +60,6 @@ class MainActivity : AppCompatActivity() {
         val fabAdd = findViewById<ExtendedFloatingActionButton>(R.id.fabAdd)
 
         val appBar = findViewById<AppBarLayout>(R.id.appBarLayout)
-        emptyState = findViewById(R.id.emptyState)
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -88,10 +88,15 @@ class MainActivity : AppCompatActivity() {
         adapter = FlashConfigAdapter(configs, { config, isEnabled ->
             config.isEnabled = isEnabled
             saveEnabledState(config.id, isEnabled)
+            refreshHeader()
         }, { config ->
             openConfigEditor(config.packageName, config.id)
         })
-        rvConfigs.adapter = adapter
+        header = StatusHeaderAdapter { enabled ->
+            AlertState.setPaused(this, !enabled)
+            refreshHeader()
+        }
+        rvConfigs.adapter = ConcatAdapter(header, adapter)
 
         fabAdd.setOnClickListener {
             val intent = Intent(this, AppPickerActivity::class.java)
@@ -103,6 +108,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshHeader() // the tile may have changed it
         checkSetup()
     }
 
@@ -209,7 +215,11 @@ class MainActivity : AppCompatActivity() {
         }
         configs.sortBy { it.appName.lowercase() }
         adapter.updateData(configs)
-        emptyState.visibility = if (configs.isEmpty()) View.VISIBLE else View.GONE
+        refreshHeader()
+    }
+
+    private fun refreshHeader() {
+        header.update(AlertState.isPaused(this), configs.size, configs.count { it.isEnabled })
     }
 
     private fun saveEnabledState(configId: String, isEnabled: Boolean) {

@@ -6,6 +6,9 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import android.content.res.ColorStateList
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
 
@@ -23,12 +26,7 @@ class FlashConfigAdapter(
         val tvFilter: TextView = view.findViewById(R.id.tvFilter)
         val tvPattern: TextView = view.findViewById(R.id.tvPattern)
         val patternView: PatternView = view.findViewById(R.id.patternView)
-        val ivFlash: View = view.findViewById(R.id.ivFlash)
-        val ivVibration: View = view.findViewById(R.id.ivVibration)
-        val ivSound: View = view.findViewById(R.id.ivSound)
-        val tvTone: TextView = view.findViewById(R.id.tvTone)
-        val tvInterval: TextView = view.findViewById(R.id.tvInterval)
-        val tvConditions: TextView = view.findViewById(R.id.tvConditions)
+        val chipGroup: ChipGroup = view.findViewById(R.id.chipGroup)
         val switchEnabled: MaterialSwitch = view.findViewById(R.id.switchEnabled)
     }
 
@@ -53,20 +51,18 @@ class FlashConfigAdapter(
             color = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
         }
 
-        holder.ivFlash.visibility = if (config.useFlash) View.VISIBLE else View.GONE
-        holder.ivVibration.visibility = if (config.useVibration) View.VISIBLE else View.GONE
-        holder.ivSound.visibility = if (config.useSound) View.VISIBLE else View.GONE
-        holder.tvTone.text = if (config.useSound) "${config.toneHz} Hz" else ""
-
-        holder.tvInterval.text = if (config.startTime == "00:00" && config.endTime == "23:59") "All day"
-            else "${config.startTime} – ${config.endTime}"
-
-        val conditions = buildList {
-            if (config.repeatMinutes > 0) add(if (config.repeatMinutes == 1) "Repeats every minute" else "Repeats every ${config.repeatMinutes} min")
-            if (config.screenOffOnly) add("Screen off only")
-        }
-        holder.tvConditions.text = conditions.joinToString(" · ")
-        holder.tvConditions.visibility = if (conditions.isEmpty()) View.GONE else View.VISIBLE
+        holder.chipGroup.removeAllViews()
+        fun chip(text: String, icon: Int) = holder.chipGroup.addView(makeChip(holder.chipGroup, text, icon))
+        if (config.useFlash) chip("Flash", R.drawable.ic_flash)
+        if (config.useVibration) chip("Vibrate", R.drawable.ic_vibration)
+        if (config.useSound) chip("${config.toneHz} Hz", R.drawable.ic_volume)
+        chip(
+            if (config.startTime == "00:00" && config.endTime == "23:59") "All day"
+            else "${config.startTime}–${config.endTime}",
+            R.drawable.ic_schedule
+        )
+        if (config.repeatMinutes > 0) chip(if (config.repeatMinutes == 1) "Every min" else "Every ${config.repeatMinutes} min", R.drawable.ic_repeat)
+        if (config.screenOffOnly) chip("Screen off", R.drawable.ic_screen_off)
 
         setDimmed(holder, !config.isEnabled)
 
@@ -79,6 +75,30 @@ class FlashConfigAdapter(
         }
 
         holder.itemView.setOnClickListener { onClick(config) }
+    }
+
+    /** Small, non-interactive tonal chip; taps fall through to the card. */
+    private fun makeChip(parent: ViewGroup, text: String, icon: Int): Chip {
+        val ctx = parent.context
+        val d = ctx.resources.displayMetrics.density
+        val bg = MaterialColors.getColor(parent, com.google.android.material.R.attr.colorSecondaryContainer)
+        val fg = MaterialColors.getColor(parent, com.google.android.material.R.attr.colorOnSecondaryContainer)
+        return Chip(ctx).apply {
+            this.text = text
+            setChipIconResource(icon)
+            chipIconSize = 16 * d
+            chipIconTint = ColorStateList.valueOf(fg)
+            chipBackgroundColor = ColorStateList.valueOf(bg)
+            chipStrokeWidth = 0f
+            setTextColor(fg)
+            setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelMedium)
+            chipMinHeight = 28 * d
+            setEnsureMinTouchTargetSize(false)
+            isClickable = false
+            isFocusable = false
+            isCheckable = false
+            shapeAppearanceModel = shapeAppearanceModel.withCornerSize(14 * d)
+        }
     }
 
     private fun setDimmed(holder: ViewHolder, dimmed: Boolean) {

@@ -78,6 +78,7 @@ class FlashNotificationService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
         if (pkg == packageName) return
+        if (AlertState.isPaused(this)) return
         val n = sbn.notification
         // Group summaries ("3 new messages") accompany the real notification: skip them.
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
@@ -138,6 +139,12 @@ class FlashNotificationService : NotificationListenerService() {
         }
     }
 
+    /** Paused from the app or the tile: stop what's playing and drop pending repeats. */
+    fun onPaused() {
+        cancelAllRepeats()
+        flashManager.stop()
+    }
+
     private fun play(c: FlashConfigData) {
         flashManager.playPattern(c.pattern, c.useFlash, c.useVibration, c.useSound, c.toneHz)
     }
@@ -148,6 +155,7 @@ class FlashNotificationService : NotificationListenerService() {
     fun onRepeatAlarm(key: String) {
         val repeat = repeats[key] ?: return
         val c = repeat.config
+        if (AlertState.isPaused(this)) { cancelRepeat(key); return }
 
         // Stop if the notification is gone (missed removal callback) or the user is using the phone.
         val stillActive = try { activeNotifications?.any { it.key == key } ?: false } catch (e: Exception) { true }
