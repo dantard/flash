@@ -19,8 +19,13 @@ data class FlashConfig(
     var useSound: Boolean = false,
     var toneHz: Int = FlashManager.DEFAULT_TONE_HZ,
     var repeatMinutes: Int = 0,
-    var soundUri: String = ""
+    var soundUri: String = "",
+    /** Sound = say the sender's name (text to speech) instead of the beep or tone. */
+    var speakName: Boolean = false
 ) {
-    /** The pattern drives flash, vibration and the beep; a tone alone plays once and ignores it. */
-    val usesPattern: Boolean get() = useFlash || useVibration || (useSound && soundUri.isEmpty())
+    /** The pattern drives flash, vibration and the beep; a tone or the spoken name ignores it. */
+    val usesPattern: Boolean get() = useFlash || useVibration || (useSound && soundUri.isEmpty() && !speakName)
+
+    /** Name said when testing: the first sender in "From", else the app's name. */
+    val sampleName: String get() = fromFilter.split(",").map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: appName
 }

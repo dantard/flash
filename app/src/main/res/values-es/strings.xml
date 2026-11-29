@@ -160,4 +160,11 @@
     </plurals>
     <string name="delete_alerts_msg">Se borrarán sus ajustes y su historial de mensajes.</string>
     <string name="selection_cancel">Cancelar selección</string>
+    <string name="sound_name">Nombre</string>
+    <string name="speak_name_note">Dice el nombre de quien envía el mensaje</string>
+    <string name="chip_speak_name">Dice el nombre</string>
+    <string name="set_dnd_only">Solo en No molestar</string>
+    <string name="set_dnd_only_sum">Avisar solo cuando No molestar está activado</string>
+    <string name="cond_dnd">solo en No molestar</string>
+    <string name="settings_calls">Llamadas</string>
 </resources>

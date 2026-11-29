@@ -26,6 +26,18 @@ object AlertState {
     fun isFaceDownOnly(context: Context): Boolean = prefs(context).getBoolean("face_down_only", false)
     fun setFaceDownOnly(context: Context, v: Boolean) = prefs(context).edit().putBoolean("face_down_only", v).apply()
 
+    /** Alert only while Do Not Disturb is on. */
+    fun isDndOnly(context: Context): Boolean = prefs(context).getBoolean("dnd_only", false)
+    fun setDndOnly(context: Context, v: Boolean) = prefs(context).edit().putBoolean("dnd_only", v).apply()
+
+    /** Do Not Disturb (any mode: priority only, alarms only, total silence) is on now. */
+    fun isDndOn(context: Context): Boolean {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val filter = nm.currentInterruptionFilter
+        return filter != android.app.NotificationManager.INTERRUPTION_FILTER_ALL &&
+            filter != android.app.NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+    }
+
     /** Flash while a call is ringing (Phone app, WhatsApp, Telegram... any call notification). */
     fun isCallFlashOn(context: Context): Boolean = prefs(context).getBoolean("call_flash", false)
     fun setCallFlashOn(context: Context, v: Boolean) = prefs(context).edit().putBoolean("call_flash", v).apply()
@@ -33,6 +45,7 @@ object AlertState {
     /** Short description of the global conditions, for the status card. */
     fun conditionsSummary(context: Context): String = listOfNotNull(
         if (isScreenOffOnly(context)) context.getString(R.string.cond_screen_off) else null,
+        if (isDndOnly(context)) context.getString(R.string.cond_dnd) else null,
         if (isFaceDownOnly(context)) context.getString(R.string.cond_face_down) else null
     ).joinToString(" · ")
 

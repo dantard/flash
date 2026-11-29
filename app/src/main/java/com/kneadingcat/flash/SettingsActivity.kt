@@ -57,6 +57,15 @@ class SettingsActivity : AppCompatActivity() {
         sw.setOnCheckedChangeListener { _, checked -> AlertState.setScreenOffOnly(this, checked) }
         rowScreenOff.setOnClickListener { sw.toggle() }
 
+        // Do Not Disturb only
+        val rowDnd = findViewById<View>(R.id.rowDndOnly)
+        setRow(rowDnd, R.drawable.ic_dnd, getString(R.string.set_dnd_only), getString(R.string.set_dnd_only_sum))
+        val swDnd = rowDnd.findViewById<MaterialSwitch>(R.id.rowSwitch)
+        swDnd.visibility = View.VISIBLE
+        swDnd.isChecked = AlertState.isDndOnly(this)
+        swDnd.setOnCheckedChangeListener { _, checked -> AlertState.setDndOnly(this, checked) }
+        rowDnd.setOnClickListener { swDnd.toggle() }
+
         // Face-down switch row
         val rowFaceDown = findViewById<View>(R.id.rowFaceDown)
         setRow(rowFaceDown, R.drawable.ic_face_down, getString(R.string.set_face_down),

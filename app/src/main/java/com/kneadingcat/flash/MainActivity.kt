@@ -214,8 +214,9 @@ class MainActivity : AppCompatActivity() {
                 val toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ)
                 val repeatMinutes = prefs.getInt("${id}_repeat_min", 0)
                 val soundUri = prefs.getString("${id}_sound_uri", "") ?: ""
+                val speakName = prefs.getBoolean("${id}_speak_name", false)
 
-                configs.add(FlashConfig(id, pkg, name, icon, pattern, filterText, fromFilter, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes, soundUri))
+                configs.add(FlashConfig(id, pkg, name, icon, pattern, filterText, fromFilter, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes, soundUri, speakName))
             } catch (e: PackageManager.NameNotFoundException) {
                 // App uninstalled
             }
@@ -236,7 +237,8 @@ class MainActivity : AppCompatActivity() {
             Snackbar.make(findViewById(R.id.main_root), getString(R.string.no_output_test), Snackbar.LENGTH_SHORT).show()
             return
         }
-        testManager.playPattern(config.pattern, config.useFlash, config.useVibration, config.useSound, config.toneHz, config.soundUri)
+        testManager.playPattern(config.pattern, config.useFlash, config.useVibration, config.useSound, config.toneHz, config.soundUri,
+            if (config.speakName) config.sampleName else null)
     }
 
     override fun onStop() {
@@ -305,7 +307,7 @@ class MainActivity : AppCompatActivity() {
         prefs.edit().apply {
             putStringSet("config_ids", ids)
             listOf("package", "filter", "from", "pattern", "start_time", "end_time", "enabled",
-                "use_flash", "use_vibration", "use_sound", "tone_hz", "sound_uri",
+                "use_flash", "use_vibration", "use_sound", "tone_hz", "sound_uri", "speak_name",
                 "screen_off_only", "repeat_min").forEach { remove("${id}_$it") }
             apply()
         }

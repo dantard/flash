@@ -33,7 +33,7 @@ class FlashNotificationService : NotificationListenerService() {
     /** Pending "repeat until seen" alerts, by notification key. */
     private val repeats = HashMap<String, Repeat>()
 
-    private class Repeat(val config: FlashConfigData, var count: Int = 0)
+    private class Repeat(val config: FlashConfigData, val name: String, var count: Int = 0)
 
     /** When the screen last turned on (elapsedRealtime). */
     @Volatile private var screenOnAt = 0L
@@ -157,6 +157,10 @@ class FlashNotificationService : NotificationListenerService() {
             Log.d(TAG, "Screen is on: skipping alert for $pkg")
             return
         }
+        if (AlertState.isDndOnly(this) && !AlertState.isDndOn(this)) {
+            Log.d(TAG, "Do Not Disturb is off: skipping alert for $pkg")
+            return
+        }
 
         // Log what triggered this config (also messages folded into a debounced burst).
         val postedAt = System.currentTimeMillis()
@@ -177,10 +181,12 @@ class FlashNotificationService : NotificationListenerService() {
             return
         }
         lastAlertAt[config.id] = now
-        playIfPositionAllows(config)
+        // Name to say (spoken-name sound): who sent the latest new message, else the title.
+        val name = fresh.lastOrNull()?.sender?.ifEmpty { null } ?: title.ifEmpty { appLabel(pkg) }
+        playIfPositionAllows(config, name)
 
         if (config.repeatMinutes > 0) {
-            repeats[sbn.key] = Repeat(config)
+            repeats[sbn.key] = Repeat(config, name)
             scheduleRepeat(sbn.key, config.repeatMinutes)
         }
     }
@@ -196,16 +202,21 @@ class FlashNotificationService : NotificationListenerService() {
      * With "only when face down" on, read the orientation now (sensor on for a moment, then off)
      * and alert only if the phone is lying screen-down. Otherwise alert straight away.
      */
-    private fun playIfPositionAllows(c: FlashConfigData) {
-        if (!AlertState.isFaceDownOnly(this)) return play(c)
+    private fun playIfPositionAllows(c: FlashConfigData, name: String) {
+        if (!AlertState.isFaceDownOnly(this)) return play(c, name)
         faceDownDetector.check { faceDown ->
-            if (faceDown) play(c) else Log.d(TAG, "Not face down: skipping alert")
+            if (faceDown) play(c, name) else Log.d(TAG, "Not face down: skipping alert")
         }
     }
 
-    private fun play(c: FlashConfigData) {
-        flashManager.playPattern(c.pattern, c.useFlash, c.useVibration, c.useSound, c.toneHz, c.soundUri)
+    private fun play(c: FlashConfigData, name: String) {
+        flashManager.playPattern(c.pattern, c.useFlash, c.useVibration, c.useSound, c.toneHz, c.soundUri,
+            if (c.speakName) name else null)
     }
+
+    private fun appLabel(pkg: String): String = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (e: Exception) { "" }
 
     // ---- Incoming calls -----------------------------------------------------------------------
 
@@ -282,7 +293,8 @@ class FlashNotificationService : NotificationListenerService() {
         }
 
         // Screen on but locked (e.g. lit by another notification): skip this round if required.
-        if (!(AlertState.isScreenOffOnly(this) && isScreenInUse())) playIfPositionAllows(c)
+        if (!(AlertState.isScreenOffOnly(this) && isScreenInUse()) &&
+            !(AlertState.isDndOnly(this) && !AlertState.isDndOn(this))) playIfPositionAllows(c, repeat.name)
 
         repeat.count++
         if (repeat.count < MAX_REPEATS) scheduleRepeat(key, c.repeatMinutes)
@@ -351,6 +363,7 @@ class FlashNotificationService : NotificationListenerService() {
         val useSound: Boolean,
         val toneHz: Int,
         val soundUri: String,
+        val speakName: Boolean,
         val repeatMinutes: Int
     ) {
         companion object {
@@ -366,6 +379,7 @@ class FlashNotificationService : NotificationListenerService() {
                 useSound = prefs.getBoolean("${id}_use_sound", false),
                 toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ),
                 soundUri = prefs.getString("${id}_sound_uri", "") ?: "",
+                speakName = prefs.getBoolean("${id}_speak_name", false),
                 repeatMinutes = prefs.getInt("${id}_repeat_min", 0)
             )
         }

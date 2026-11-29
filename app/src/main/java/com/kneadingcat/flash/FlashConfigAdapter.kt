@@ -100,7 +100,8 @@ class FlashConfigAdapter(
         if (config.useFlash) chip(ctx.getString(R.string.flash), R.drawable.ic_flash)
         if (config.useVibration) chip(ctx.getString(R.string.chip_vibrate), R.drawable.ic_vibration)
         if (config.useSound) chip(
-            if (config.soundUri.isEmpty()) ctx.getString(R.string.chip_beep, config.toneHz) else soundTitle(ctx, config.soundUri),
+            if (config.speakName) ctx.getString(R.string.chip_speak_name)
+            else if (config.soundUri.isEmpty()) ctx.getString(R.string.chip_beep, config.toneHz) else soundTitle(ctx, config.soundUri),
             R.drawable.ic_volume
         )
         // Active hours only when limited; all day is the default and goes unsaid.

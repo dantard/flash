@@ -17,6 +17,8 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import kotlinx.coroutines.*
 import kotlin.math.PI
@@ -95,6 +97,50 @@ class FlashManager(private val context: Context) {
         }
     }
 
+    // ---- Text to speech (says the sender's name), created on first use ----
+
+    private var tts: TextToSpeech? = null
+    private var ttsReady: CompletableDeferred<Boolean>? = null
+    private val utteranceDone = HashMap<String, CompletableDeferred<Unit>>()
+
+    /** The engine, once initialised (null if there is none or it failed). */
+    private suspend fun ttsEngine(): TextToSpeech? {
+        val ready = synchronized(this) {
+            ttsReady ?: CompletableDeferred<Boolean>().also { deferred ->
+                ttsReady = deferred
+                tts = TextToSpeech(context.applicationContext) { status ->
+                    deferred.complete(status == TextToSpeech.SUCCESS)
+                }
+            }
+        }
+        val ok = withTimeoutOrNull(TTS_INIT_TIMEOUT_MS) { ready.await() } ?: false
+        val engine = tts ?: return null
+        if (!ok) return null
+        engine.setAudioAttributes(alarmAudioAttributes) // alarm usage: heard in DND
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(id: String) {}
+            override fun onDone(id: String) { synchronized(utteranceDone) { utteranceDone.remove(id) }?.complete(Unit) }
+            @Deprecated("Deprecated in Java")
+            override fun onError(id: String) { synchronized(utteranceDone) { utteranceDone.remove(id) }?.complete(Unit) }
+        })
+        return engine
+    }
+
+    /** Says [text] and waits until it has been spoken (max [MAX_TONE_MS]). */
+    private suspend fun speak(text: String) {
+        val engine = ttsEngine() ?: run { Log.w(TAG, "No text-to-speech engine"); return }
+        val id = "flash-" + SystemClock.elapsedRealtime()
+        val done = CompletableDeferred<Unit>()
+        synchronized(utteranceDone) { utteranceDone[id] = done }
+        try {
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+            withTimeoutOrNull(MAX_TONE_MS) { done.await() }
+        } finally {
+            synchronized(utteranceDone) { utteranceDone.remove(id) }
+            if (!done.isCompleted) try { engine.stop() } catch (e: Exception) {}
+        }
+    }
+
     private val job = SupervisorJob()
     private val scope = CoroutineScope(Dispatchers.Default + job)
     private var activeJob: Job? = null
@@ -105,7 +151,8 @@ class FlashManager(private val context: Context) {
         useVibration: Boolean,
         useSound: Boolean,
         toneHz: Int = DEFAULT_TONE_HZ,
-        soundUri: String? = null
+        soundUri: String? = null,
+        speakText: String? = null
     ) {
         Log.d(TAG, "playPattern: $pattern, flash=$useFlash, vib=$useVibration, sound=$useSound, tone=${toneHz}Hz, uri=$soundUri")
         val timings = pattern.split(",").mapNotNull { it.trim().toLongOrNull() }.filter { it > 0 }
@@ -141,13 +188,15 @@ class FlashManager(private val context: Context) {
 
                     // Prepare everything before starting, so the start is simultaneous.
                     // Sound: a notification tone (plays once, can't follow the pattern) or the beep.
-                    if (useSound && !soundUri.isNullOrEmpty()) player = buildPlayer(soundUri)
-                    if (useSound && player == null) track = buildTrack(timings, totalMs, toneHz.toDouble())
+                    // Or the sender's name, spoken (also doesn't follow the pattern).
+                    val say = speakText?.takeIf { useSound && it.isNotBlank() }
+                    if (say == null && useSound && !soundUri.isNullOrEmpty()) player = buildPlayer(soundUri)
+                    if (say == null && useSound && player == null) track = buildTrack(timings, totalMs, toneHz.toDouble())
                     torchLevel = if (isTorchDimmable)
                         (AlertState.torchStrengthPct(context) * maxTorchLevel / 100f).roundToInt().coerceIn(1, maxTorchLevel)
                     else 0
                     // Own sound volume: temporarily set the alarm stream, restored in finally.
-                    if ((track != null || player != null) && AlertState.isBeepVolumeCustom(context)) {
+                    if ((track != null || player != null || say != null) && AlertState.isBeepVolumeCustom(context)) {
                         try {
                             val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
                             val target = (AlertState.beepVolumePct(context) * max / 100f).roundToInt().coerceIn(1, max)
@@ -164,6 +213,7 @@ class FlashManager(private val context: Context) {
                     track?.play()
                     player?.start()
                     vibWave?.let { vibrate(it); vibrating = true }
+                    val speech = say?.let { launch { speak(it) } }
 
                     // Torch: switch at absolute offsets from start (no cumulative drift).
                     var offset = 0L
@@ -180,6 +230,7 @@ class FlashManager(private val context: Context) {
                     val soundMs = player?.duration?.toLong()?.coerceIn(0, MAX_TONE_MS) ?: 0L
                     val remaining = start + maxOf(totalMs, soundMs) + 50 - SystemClock.elapsedRealtime()
                     if (remaining > 0) delay(remaining)
+                    speech?.join()
                 } catch (e: CancellationException) {
                     // superseded by a newer pattern
                 } catch (e: Exception) {
@@ -212,6 +263,7 @@ class FlashManager(private val context: Context) {
 
     fun release() {
         job.cancel()
+        try { tts?.shutdown() } catch (e: Exception) {}
         try { cameraManager.unregisterTorchCallback(torchCallback) } catch (e: Exception) {}
     }
 
@@ -319,5 +371,6 @@ class FlashManager(private val context: Context) {
         private const val AMPLITUDE = Short.MAX_VALUE * 0.8
         private const val MAX_PATTERN_MS = 25_000L
         private const val MAX_TONE_MS = 10_000L
+        private const val TTS_INIT_TIMEOUT_MS = 3_000L
     }
 }

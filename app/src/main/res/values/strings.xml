@@ -160,4 +160,11 @@
     </plurals>
     <string name="delete_alerts_msg">Their settings and message history will be removed.</string>
     <string name="selection_cancel">Cancel selection</string>
+    <string name="sound_name">Name</string>
+    <string name="speak_name_note">Says the name of who sent the message</string>
+    <string name="chip_speak_name">Says the name</string>
+    <string name="set_dnd_only">Only in Do Not Disturb</string>
+    <string name="set_dnd_only_sum">Alert only while Do Not Disturb is on</string>
+    <string name="cond_dnd">DND only</string>
+    <string name="settings_calls">Calls</string>
 </resources>

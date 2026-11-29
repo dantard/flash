@@ -81,6 +81,8 @@ class ConfigEditorActivity : AppCompatActivity() {
     /** Notification tone to play instead of the beep; empty = beep. */
     private var soundUri = ""
     private var lastPickedUri = ""
+    /** Sound = say the sender's name instead of the beep or tone. */
+    private var speakName = false
     private lateinit var soundTypeGroup: MaterialButtonToggleGroup
     private lateinit var beepRow: View
     private lateinit var btnChooseSound: Button
@@ -199,6 +201,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             repeatMinutes = prefs.getInt("${configId}_repeat_min", 0)
             soundUri = prefs.getString("${configId}_sound_uri", "") ?: ""
             lastPickedUri = soundUri
+            speakName = prefs.getBoolean("${configId}_speak_name", false)
         } else {
             cbFlash.isChecked = true
             cbVibration.isChecked = false
@@ -264,7 +267,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     private fun currentState(): String = listOf(
         etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
         cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(), soundUri,
-        repeatMinutes
+        speakName, repeatMinutes
     ).joinToString("|")
 
     // A new alert is not stored until saved, so always ask.
@@ -303,6 +306,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             putBoolean("${id}_use_sound", cbSound.isChecked)
             putInt("${id}_tone_hz", sliderTone.value.toInt())
             putString("${id}_sound_uri", soundUri)
+            putBoolean("${id}_speak_name", speakName)
             remove("${id}_screen_off_only") // now a global setting
             putInt("${id}_repeat_min", repeatMinutes)
             if (configId == null) {
@@ -356,20 +360,42 @@ class ConfigEditorActivity : AppCompatActivity() {
     }
 
     private fun setupSoundType() {
-        soundTypeGroup.check(if (soundUri.isEmpty()) R.id.btnSoundBeep else R.id.btnSoundTone)
+        soundTypeGroup.check(when {
+            speakName -> R.id.btnSoundName
+            soundUri.isEmpty() -> R.id.btnSoundBeep
+            else -> R.id.btnSoundTone
+        })
         soundTypeGroup.addOnButtonCheckedListener { _, id, checked ->
             if (!checked) return@addOnButtonCheckedListener
-            if (id == R.id.btnSoundBeep) {
-                soundUri = ""
-                updateSoundUi()
-            } else if (soundUri.isEmpty()) {
-                // Reuse the last tone picked in this session, otherwise ask for one.
-                if (lastPickedUri.isNotEmpty()) { soundUri = lastPickedUri; updateSoundUi() } else launchSoundPicker()
+            when (id) {
+                R.id.btnSoundBeep -> {
+                    speakName = false
+                    soundUri = ""
+                    updateSoundUi()
+                }
+                R.id.btnSoundName -> {
+                    speakName = true
+                    soundUri = ""
+                    updateSoundUi()
+                    // Let the user hear it straight away.
+                    previewManager.playPattern(selectedPattern.pattern, false, false, true, speakText = sampleName())
+                }
+                else -> {
+                    speakName = false
+                    // Reuse the last tone picked in this session, otherwise ask for one.
+                    if (soundUri.isEmpty() && lastPickedUri.isNotEmpty()) soundUri = lastPickedUri
+                    if (soundUri.isEmpty()) launchSoundPicker() else updateSoundUi()
+                }
             }
         }
         btnChooseSound.setOnClickListener { launchSoundPicker() }
         updateSoundUi()
     }
+
+    /** Name said in previews: the first sender in "From", else the app's name. */
+    private fun sampleName(): String =
+        etFrom.text.toString().split(",").map { it.trim() }.firstOrNull { it.isNotEmpty() }
+            ?: findViewById<TextView>(R.id.tvAppName).text.toString()
 
     private fun launchSoundPicker() {
         val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
@@ -387,7 +413,7 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     /** Hide the pattern when nothing uses it (only a tone selected). */
     private fun updatePatternVisibility() {
-        val used = cbFlash.isChecked || cbVibration.isChecked || (cbSound.isChecked && soundUri.isEmpty())
+        val used = cbFlash.isChecked || cbVibration.isChecked || (cbSound.isChecked && soundUri.isEmpty() && !speakName)
         val v = if (used) View.VISIBLE else View.GONE
         patternLabel.visibility = v
         patternSection.visibility = v
@@ -395,10 +421,11 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     private fun updateSoundUi() {
         updatePatternVisibility()
-        val tone = soundUri.isNotEmpty()
-        beepRow.visibility = if (tone) View.GONE else View.VISIBLE
+        val tone = !speakName && soundUri.isNotEmpty()
+        beepRow.visibility = if (!tone && !speakName) View.VISIBLE else View.GONE
         btnChooseSound.visibility = if (tone) View.VISIBLE else View.GONE
-        tvToneNote.visibility = if (tone) View.VISIBLE else View.GONE
+        tvToneNote.visibility = if (tone || speakName) View.VISIBLE else View.GONE
+        (tvToneNote as TextView).setText(if (speakName) R.string.speak_name_note else R.string.tone_note)
         if (tone) {
             val title = try {
                 RingtoneManager.getRingtone(this, Uri.parse(soundUri))?.getTitle(this)
@@ -476,7 +503,8 @@ class ConfigEditorActivity : AppCompatActivity() {
     private fun previewPattern() {
         previewAnimator?.cancel()
         val preset = selectedPattern
-        previewManager.playPattern(preset.pattern, cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(), soundUri)
+        previewManager.playPattern(preset.pattern, cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(), soundUri,
+            if (speakName) sampleName() else null)
 
         val view = selectedPatternRow.findViewById<PatternView>(R.id.patternView)
         previewAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
