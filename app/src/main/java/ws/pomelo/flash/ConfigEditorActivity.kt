@@ -1,7 +1,6 @@
 package ws.pomelo.flash
 
 import android.app.Activity
-import android.app.TimePickerDialog
 import android.content.Context
 import android.content.pm.PackageManager
 import android.animation.ValueAnimator
@@ -11,18 +10,20 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.CheckBox
+import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
 import android.view.View
 import android.widget.ArrayAdapter
-import android.widget.ImageButton
 import androidx.appcompat.widget.ListPopupWindow
 import android.widget.Toast
 import android.view.animation.LinearInterpolator
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.slider.Slider
+import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.timepicker.MaterialTimePicker
+import com.google.android.material.timepicker.TimeFormat
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
@@ -42,13 +43,13 @@ class ConfigEditorActivity : AppCompatActivity() {
     private lateinit var patternSelector: View
     private lateinit var selectedPatternRow: View
     private var accentColor = 0
-    private lateinit var btnPreview: ImageButton
+    private lateinit var btnPreview: View
     private var selectedPattern: PatternPreset = PatternPresets.all[0]
     private lateinit var previewManager: FlashManager
     private var previewAnimator: ValueAnimator? = null
-    private lateinit var cbFlash: CheckBox
-    private lateinit var cbVibration: CheckBox
-    private lateinit var cbSound: CheckBox
+    private lateinit var cbFlash: CompoundButton
+    private lateinit var cbVibration: CompoundButton
+    private lateinit var cbSound: CompoundButton
     private lateinit var sliderTone: Slider
     private lateinit var tvToneHz: TextView
     private lateinit var toneContainer: View
@@ -59,6 +60,7 @@ class ConfigEditorActivity : AppCompatActivity() {
         setContentView(R.layout.activity_config_editor)
 
         val root = findViewById<ViewGroup>(R.id.editor_root)
+        val appBar = findViewById<View>(R.id.appBarLayout)
         val toolbar = findViewById<Toolbar>(R.id.toolbar)
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -69,7 +71,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             v.updatePadding(
                 bottom = systemBars.bottom
             )
-            toolbar.updatePadding(top = systemBars.top)
+            appBar.updatePadding(top = systemBars.top)
             insets
         }
 
@@ -124,26 +126,28 @@ class ConfigEditorActivity : AppCompatActivity() {
         buildPatternSelector()
         setupToneSlider()
 
-        btnStart.text = "Start: $startTime"
-        btnEnd.text = "End: $endTime"
+        if (configId == null) supportActionBar?.title = "New alert"
+        btnStart.text = "From $startTime"
+        btnEnd.text = "To $endTime"
 
         btnStart.setOnClickListener {
             showTimePicker(startTime) { time ->
                 startTime = time
-                btnStart.text = "Start: $startTime"
+                btnStart.text = "From $startTime"
             }
         }
 
         btnEnd.setOnClickListener {
             showTimePicker(endTime) { time ->
                 endTime = time
-                btnEnd.text = "End: $endTime"
+                btnEnd.text = "To $endTime"
             }
         }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_config_editor, menu)
+        menu.findItem(R.id.action_delete)?.isVisible = configId != null
         return true
     }
 
@@ -163,7 +167,7 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     private fun saveConfig() {
         if (!cbFlash.isChecked && !cbVibration.isChecked && !cbSound.isChecked) {
-            Toast.makeText(this, "Please select at least one notification method", Toast.LENGTH_SHORT).show()
+            Snackbar.make(findViewById(R.id.editor_root), "Turn on at least one of flash, vibration or beep", Snackbar.LENGTH_SHORT).show()
             return
         }
 
@@ -321,11 +325,14 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     private fun showTimePicker(currentTime: String, onTimeSelected: (String) -> Unit) {
         val parts = currentTime.split(":")
-        val hour = parts[0].toInt()
-        val minute = parts[1].toInt()
-
-        TimePickerDialog(this, { _, h, m ->
-            onTimeSelected(String.format("%02d:%02d", h, m))
-        }, hour, minute, true).show()
+        val picker = MaterialTimePicker.Builder()
+            .setTimeFormat(TimeFormat.CLOCK_24H)
+            .setHour(parts[0].toInt())
+            .setMinute(parts[1].toInt())
+            .build()
+        picker.addOnPositiveButtonClickListener {
+            onTimeSelected(String.format("%02d:%02d", picker.hour, picker.minute))
+        }
+        picker.show(supportFragmentManager, "time")
     }
 }

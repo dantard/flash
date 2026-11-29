@@ -11,7 +11,6 @@ import android.provider.Settings
 import android.view.ViewGroup
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -20,12 +19,16 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.floatingactionbutton.FloatingActionButton
+import android.view.View
+import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var adapter: FlashConfigAdapter
     private val configs = mutableListOf<FlashConfig>()
+    private lateinit var emptyState: View
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -57,25 +60,32 @@ class MainActivity : AppCompatActivity() {
 
         val root = findViewById<ViewGroup>(R.id.main_root)
         val rvConfigs = findViewById<RecyclerView>(R.id.rvConfigs)
-        val fabAdd = findViewById<FloatingActionButton>(R.id.fabAdd)
+        val fabAdd = findViewById<ExtendedFloatingActionButton>(R.id.fabAdd)
+
+        val appBar = findViewById<AppBarLayout>(R.id.appBarLayout)
+        emptyState = findViewById(R.id.emptyState)
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            
+            appBar.updatePadding(top = systemBars.top)
             rvConfigs.updatePadding(
-                top = systemBars.top + 8.dpToPx(),
-                bottom = systemBars.bottom + 88.dpToPx(),
-                left = systemBars.left + 8.dpToPx(),
-                right = systemBars.right + 8.dpToPx()
+                bottom = systemBars.bottom + 96.dpToPx(),
+                left = systemBars.left,
+                right = systemBars.right
             )
-            
             fabAdd.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = systemBars.bottom + 24.dpToPx()
-                rightMargin = systemBars.right + 24.dpToPx()
+                bottomMargin = systemBars.bottom + 16.dpToPx()
+                rightMargin = systemBars.right + 16.dpToPx()
             }
-            
             insets
         }
+
+        // Extended FAB collapses to an icon while scrolling down.
+        rvConfigs.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy > 0) fabAdd.shrink() else if (dy < 0) fabAdd.extend()
+            }
+        })
 
         rvConfigs.layoutManager = LinearLayoutManager(this)
         
@@ -122,13 +132,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showNotificationPermissionDialog() {
-        AlertDialog.Builder(this)
-            .setTitle("Notification Access Required")
+        MaterialAlertDialogBuilder(this)
+            .setIcon(R.drawable.ic_notifications)
+            .setTitle("Allow notification access")
             .setMessage("To notify when you receive a message, this app needs access to your notifications. Please enable it in the next screen.")
-            .setPositiveButton("Settings") { _, _ ->
+            .setPositiveButton("Open settings") { _, _ ->
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("Not now", null)
             .show()
     }
 
@@ -161,7 +172,9 @@ class MainActivity : AppCompatActivity() {
                 // App uninstalled
             }
         }
+        configs.sortBy { it.appName.lowercase() }
         adapter.updateData(configs)
+        emptyState.visibility = if (configs.isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun saveEnabledState(configId: String, isEnabled: Boolean) {

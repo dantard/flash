@@ -2,13 +2,13 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/action_save"
-        android:title="Save"
-        android:icon="@android:drawable/ic_menu_save"
+        android:id="@+id/action_delete"
+        android:icon="@drawable/ic_delete"
+        android:title="Delete"
         app:showAsAction="ifRoom" />
     <item
-        android:id="@+id/action_delete"
-        android:title="Delete"
-        android:icon="@android:drawable/ic_menu_delete"
+        android:id="@+id/action_save"
+        android:icon="@drawable/ic_check"
+        android:title="Save"
         app:showAsAction="ifRoom" />
 </menu>

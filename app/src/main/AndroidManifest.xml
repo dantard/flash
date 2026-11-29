@@ -15,9 +15,10 @@
     </queries>
 
     <application
+        android:name=".FlashApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Flash Notify"
+        android:label="@string/app_name"
         android:theme="@style/Theme.FlashNotify">
 
         <activity android:name=".AppPickerActivity" android:label="Select App" />
