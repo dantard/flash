@@ -147,28 +147,28 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("BatteryLife")
     private fun showBatteryOptimizationDialog() {
         MaterialAlertDialogBuilder(this)
-            .setTitle("Keep alerts working")
-            .setMessage("Android may stop this app in the background to save battery, and alerts will silently stop. Allow it to run unrestricted?")
-            .setPositiveButton("Allow") { _, _ ->
+            .setTitle(R.string.battery_title)
+            .setMessage(R.string.battery_msg)
+            .setPositiveButton(R.string.allow) { _, _ ->
                 try {
                     startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
                 } catch (e: Exception) {
                     startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 }
             }
-            .setNegativeButton("Not now", null)
+            .setNegativeButton(R.string.not_now, null)
             .show()
     }
 
     private fun showNotificationPermissionDialog() {
         MaterialAlertDialogBuilder(this)
             .setIcon(R.drawable.ic_notifications)
-            .setTitle("Allow notification access")
-            .setMessage("To notify when you receive a message, this app needs access to your notifications. Please enable it in the next screen.")
-            .setPositiveButton("Open settings") { _, _ ->
+            .setTitle(R.string.notif_access_title)
+            .setMessage(R.string.notif_access_msg)
+            .setPositiveButton(R.string.open_settings) { _, _ ->
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
-            .setNegativeButton("Not now", null)
+            .setNegativeButton(R.string.not_now, null)
             .show()
     }
 
@@ -216,7 +216,7 @@ class MainActivity : AppCompatActivity() {
     /** Plays the config's full alert now (flash, vibration, beep), ignoring pause and filters. */
     private fun testAlert(config: FlashConfig) {
         if (!config.useFlash && !config.useVibration && !config.useSound) {
-            Snackbar.make(findViewById(R.id.main_root), "This alert has no flash, vibration or beep turned on", Snackbar.LENGTH_SHORT).show()
+            Snackbar.make(findViewById(R.id.main_root), getString(R.string.no_output_test), Snackbar.LENGTH_SHORT).show()
             return
         }
         testManager.playPattern(config.pattern, config.useFlash, config.useVibration, config.useSound, config.toneHz, config.soundUri)

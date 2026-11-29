@@ -49,8 +49,8 @@ class SettingsActivity : AppCompatActivity() {
         rowExact = findViewById(R.id.rowExactAlarm)
 
         // Screen-off switch row
-        setRow(rowScreenOff, R.drawable.ic_screen_off, "Only when screen is off",
-            "Don't alert while you're using the phone")
+        setRow(rowScreenOff, R.drawable.ic_screen_off, getString(R.string.set_screen_off),
+            getString(R.string.set_screen_off_sum))
         val sw = rowScreenOff.findViewById<MaterialSwitch>(R.id.rowSwitch)
         sw.visibility = View.VISIBLE
         sw.isChecked = AlertState.isScreenOffOnly(this)
@@ -59,8 +59,8 @@ class SettingsActivity : AppCompatActivity() {
 
         // Face-down switch row
         val rowFaceDown = findViewById<View>(R.id.rowFaceDown)
-        setRow(rowFaceDown, R.drawable.ic_face_down, "Only when face down",
-            "Position is checked only when a notification arrives, to save battery")
+        setRow(rowFaceDown, R.drawable.ic_face_down, getString(R.string.set_face_down),
+            getString(R.string.set_face_down_sum))
         val swFace = rowFaceDown.findViewById<MaterialSwitch>(R.id.rowSwitch)
         swFace.visibility = View.VISIBLE
         swFace.isChecked = AlertState.isFaceDownOnly(this)
@@ -69,8 +69,8 @@ class SettingsActivity : AppCompatActivity() {
 
         // Incoming calls
         val rowCall = findViewById<View>(R.id.rowCallFlash)
-        setRow(rowCall, R.drawable.ic_call, "Flash on incoming calls",
-            "Flashes while any app's call rings, until you answer or decline")
+        setRow(rowCall, R.drawable.ic_call, getString(R.string.set_calls),
+            getString(R.string.set_calls_sum))
         val swCall = rowCall.findViewById<MaterialSwitch>(R.id.rowSwitch)
         swCall.visibility = View.VISIBLE
         swCall.isChecked = AlertState.isCallFlashOn(this)
@@ -89,15 +89,15 @@ class SettingsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         // Statuses may have changed in system settings.
-        setPermissionRow(rowNotif, R.drawable.ic_notifications, "Notification access",
+        setPermissionRow(rowNotif, R.drawable.ic_notifications, getString(R.string.perm_notif),
             Permissions.hasNotificationAccess(this),
-            "Allowed", "Required: alerts can't work without it")
-        setPermissionRow(rowBattery, R.drawable.ic_battery, "Unrestricted battery",
+            getString(R.string.perm_notif_ok), getString(R.string.perm_notif_missing))
+        setPermissionRow(rowBattery, R.drawable.ic_battery, getString(R.string.perm_battery),
             Permissions.isBatteryUnrestricted(this),
-            "Alerts keep working in the background", "Android may stop alerts to save battery")
-        setPermissionRow(rowExact, R.drawable.ic_repeat, "Exact alarms",
+            getString(R.string.perm_battery_ok), getString(R.string.perm_battery_missing))
+        setPermissionRow(rowExact, R.drawable.ic_repeat, getString(R.string.perm_exact),
             Permissions.canScheduleExactAlarms(this),
-            "Repeats arrive on time", "Repeats may arrive minutes late")
+            getString(R.string.perm_exact_ok), getString(R.string.perm_exact_missing))
     }
 
     private fun setupFlashAndSound() {
@@ -107,9 +107,9 @@ class SettingsActivity : AppCompatActivity() {
         val sliderTorch = findViewById<Slider>(R.id.sliderTorch)
         val tvTorch = findViewById<TextView>(R.id.tvTorchPct)
         val dimmable = previewManager.isTorchDimmable
-        setRow(rowTorch, R.drawable.ic_flash, "Torch brightness",
-            if (dimmable) "Lower it for a softer flash at night"
-            else "This phone's flash can't be dimmed")
+        setRow(rowTorch, R.drawable.ic_flash, getString(R.string.set_torch),
+            if (dimmable) getString(R.string.set_torch_sum)
+            else getString(R.string.set_torch_unsupported))
         torchRow.visibility = if (dimmable) View.VISIBLE else View.GONE
         sliderTorch.value = snap(AlertState.torchStrengthPct(this), 10, 10f, 100f)
         tvTorch.text = "${sliderTorch.value.toInt()}%"
@@ -127,8 +127,8 @@ class SettingsActivity : AppCompatActivity() {
         val beepRow = findViewById<View>(R.id.beepSliderRow)
         val sliderBeep = findViewById<Slider>(R.id.sliderBeep)
         val tvBeep = findViewById<TextView>(R.id.tvBeepPct)
-        setRow(rowBeep, R.drawable.ic_volume, "Own sound volume",
-            "Use this volume instead of the alarm volume")
+        setRow(rowBeep, R.drawable.ic_volume, getString(R.string.set_volume),
+            getString(R.string.set_volume_sum))
         val sw = rowBeep.findViewById<MaterialSwitch>(R.id.rowSwitch)
         sw.visibility = View.VISIBLE
         sw.isChecked = AlertState.isBeepVolumeCustom(this)
@@ -171,7 +171,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun setPermissionRow(row: View, icon: Int, title: String, granted: Boolean, ok: String, missing: String) {
-        setRow(row, icon, title, if (granted) ok else "$missing · Tap to allow")
+        setRow(row, icon, title, if (granted) ok else getString(R.string.tap_to_allow, missing))
         val status = row.findViewById<ImageView>(R.id.rowStatus)
         status.visibility = View.VISIBLE
         status.setImageResource(if (granted) R.drawable.ic_check_circle else R.drawable.ic_error)

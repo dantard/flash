@@ -22,11 +22,11 @@
         android:label="@string/app_name"
         android:theme="@style/Theme.FlashNotify">
 
-        <activity android:name=".SettingsActivity" android:label="Settings" />
-        <activity android:name=".AppPickerActivity" android:label="Select App" />
+        <activity android:name=".SettingsActivity" android:label="@string/label_settings" />
+        <activity android:name=".AppPickerActivity" android:label="@string/label_select_app" />
         <activity
             android:name=".ConfigEditorActivity"
-            android:label="Configure App"
+            android:label="@string/label_configure_app"
             android:windowSoftInputMode="adjustResize" />
 
         <activity android:name=".MainActivity"
@@ -41,7 +41,7 @@
             android:name=".PauseTileService"
             android:exported="true"
             android:icon="@drawable/ic_tile_bolt"
-            android:label="Flash alerts"
+            android:label="@string/tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -56,7 +56,7 @@
             android:exported="false" />
 
         <service android:name=".FlashNotificationService"
-            android:label="Flash Notification Listener"
+            android:label="@string/listener_label"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
             <intent-filter>

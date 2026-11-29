@@ -54,7 +54,7 @@ class FlashConfigAdapter(
         val from = items(config.fromFilter)
         val words = items(config.filterText)
         holder.tvFrom.text = from.joinToString(", ")
-        holder.tvFilter.text = words.joinToString(" or ") { "“$it”" }
+        holder.tvFilter.text = words.joinToString(holder.itemView.context.getString(R.string.or_joiner)) { "“$it”" }
         holder.tvFrom.setTextColor(strong)
         holder.tvFilter.setTextColor(strong)
         holder.rowFrom.visibility = if (from.isEmpty()) View.GONE else View.VISIBLE
@@ -62,7 +62,7 @@ class FlashConfigAdapter(
         holder.filtersBlock.visibility = if (from.isEmpty() && words.isEmpty()) View.GONE else View.VISIBLE
 
         holder.patternRow.visibility = if (config.usesPattern) View.VISIBLE else View.GONE
-        holder.tvPattern.text = PatternPresets.nameFor(config.pattern)
+        holder.tvPattern.text = PatternPresets.nameFor(holder.itemView.context, config.pattern)
         val timings = PatternPresets.parse(config.pattern)
         holder.patternView.apply {
             this.timings = timings
@@ -70,20 +70,21 @@ class FlashConfigAdapter(
             color = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)
         }
 
+        val ctx = holder.itemView.context
         holder.chipGroup.removeAllViews()
         fun chip(text: String, icon: Int) = holder.chipGroup.addView(makeChip(holder.chipGroup, text, icon))
-        if (config.useFlash) chip("Flash", R.drawable.ic_flash)
-        if (config.useVibration) chip("Vibrate", R.drawable.ic_vibration)
+        if (config.useFlash) chip(ctx.getString(R.string.flash), R.drawable.ic_flash)
+        if (config.useVibration) chip(ctx.getString(R.string.chip_vibrate), R.drawable.ic_vibration)
         if (config.useSound) chip(
-            if (config.soundUri.isEmpty()) "Beep ${config.toneHz} Hz" else soundTitle(holder.itemView.context, config.soundUri),
+            if (config.soundUri.isEmpty()) ctx.getString(R.string.chip_beep, config.toneHz) else soundTitle(ctx, config.soundUri),
             R.drawable.ic_volume
         )
         chip(
-            if (config.startTime == "00:00" && config.endTime == "23:59") "All day"
+            if (config.startTime == "00:00" && config.endTime == "23:59") ctx.getString(R.string.chip_all_day)
             else "${config.startTime}–${config.endTime}",
             R.drawable.ic_schedule
         )
-        if (config.repeatMinutes > 0) chip(if (config.repeatMinutes == 1) "Every min" else "Every ${config.repeatMinutes} min", R.drawable.ic_repeat)
+        if (config.repeatMinutes > 0) chip(if (config.repeatMinutes == 1) ctx.getString(R.string.chip_every_min) else ctx.getString(R.string.chip_every_n_min, config.repeatMinutes), R.drawable.ic_repeat)
 
         setDimmed(holder, !config.isEnabled)
 
@@ -104,8 +105,8 @@ class FlashConfigAdapter(
     /** Display name of a notification tone (cached: the lookup reads media metadata). */
     private fun soundTitle(context: android.content.Context, uri: String): String = soundTitles.getOrPut(uri) {
         try {
-            RingtoneManager.getRingtone(context, android.net.Uri.parse(uri))?.getTitle(context) ?: "Sound"
-        } catch (e: Exception) { "Sound" }
+            RingtoneManager.getRingtone(context, android.net.Uri.parse(uri))?.getTitle(context) ?: context.getString(R.string.sound_generic)
+        } catch (e: Exception) { context.getString(R.string.sound_generic) }
     }
 
     /** Small, non-interactive tonal chip; taps fall through to the card. */

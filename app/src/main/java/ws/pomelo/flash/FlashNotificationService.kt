@@ -130,7 +130,8 @@ class FlashNotificationService : NotificationListenerService() {
                 val msg = bundle.getCharSequence("text")?.toString() ?: return@mapNotNull null
                 @Suppress("DEPRECATION")
                 val sender = bundle.getCharSequence("sender")?.toString()
-                    ?: (bundle.getParcelable("sender_person") as? android.app.Person)?.name?.toString()
+                    ?: (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+                        (bundle.getParcelable("sender_person") as? android.app.Person)?.name?.toString() else null)
                     ?: ""
                 NewMessageTracker.Message(bundle.getLong("time"), msg, sender)
             } ?: emptyList()
@@ -367,7 +368,7 @@ class FlashNotificationService : NotificationListenerService() {
         // Notification.EXTRA_CALL_TYPE / CallStyle.CALL_TYPE_INCOMING (API 31), as literals for older SDKs.
         private const val EXTRA_CALL_TYPE = "android.callType"
         private const val CALL_TYPE_INCOMING = 1
-        private val CALL_PATTERN = PatternPreset("Call", listOf(300, 150, 300, 150, 300, 600))
+        private val CALL_PATTERN = PatternPreset(R.string.pattern_alarm, listOf(300, 150, 300, 150, 300, 600))
 
         /** Repeat interval choices in minutes (0 = off). */
         val REPEAT_OPTIONS = listOf(0, 1, 2, 5, 10, 15)

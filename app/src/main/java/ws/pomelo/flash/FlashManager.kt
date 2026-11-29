@@ -158,12 +158,12 @@ class FlashManager(private val context: Context) {
                             savedAlarmVolume = null
                         }
                     }
-                    val vibEffect = if (useVibration) buildVibration(timings) else null
+                    val vibWave = if (useVibration) buildVibration(timings) else null
 
                     val start = SystemClock.elapsedRealtime()
                     track?.play()
                     player?.start()
-                    vibEffect?.let { vibrate(it); vibrating = true }
+                    vibWave?.let { vibrate(it); vibrating = true }
 
                     // Torch: switch at absolute offsets from start (no cumulative drift).
                     var offset = 0L
@@ -233,20 +233,24 @@ class FlashManager(private val context: Context) {
         }
     }
 
-    private fun buildVibration(timings: List<Long>): VibrationEffect? {
+    /** Waveform as OFF, ON, OFF, ON... (a 0 ms OFF first), or null if there's no vibrator. */
+    private fun buildVibration(timings: List<Long>): LongArray? {
         if (!vibrator.hasVibrator()) return null
-        // createWaveform expects OFF, ON, OFF, ON...: prepend a 0 ms OFF.
         val wave = LongArray(timings.size + 1)
         timings.forEachIndexed { i, ms -> wave[i + 1] = ms }
-        return VibrationEffect.createWaveform(wave, -1)
+        return wave
     }
 
     @Suppress("DEPRECATION")
-    private fun vibrate(effect: VibrationEffect) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
-        } else {
-            vibrator.vibrate(effect, alarmAudioAttributes)
+    private fun vibrate(wave: LongArray) {
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> vibrator.vibrate(
+                VibrationEffect.createWaveform(wave, -1),
+                VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)
+            )
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+                vibrator.vibrate(VibrationEffect.createWaveform(wave, -1), alarmAudioAttributes)
+            else -> vibrator.vibrate(wave, -1, alarmAudioAttributes) // Android 7.x
         }
     }
 

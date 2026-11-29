@@ -5,7 +5,8 @@ package ws.pomelo.flash
  * The pattern is still stored in preferences as the comma-separated string, so existing
  * configs and the notification service keep working unchanged.
  */
-data class PatternPreset(val name: String, val timings: List<Long>) {
+data class PatternPreset(@androidx.annotation.StringRes val nameRes: Int, val timings: List<Long>) {
+    fun name(context: android.content.Context): String = context.getString(nameRes)
     val pattern: String get() = timings.joinToString(",")
     val totalMs: Long get() = timings.sum()
 }
@@ -18,26 +19,26 @@ object PatternPresets {
     }
 
     val all: List<PatternPreset> = listOf(
-        PatternPreset("Single short", listOf(150)),
-        PatternPreset("Single long", listOf(800)),
-        PatternPreset("Double", listOf(150, 150, 150)),
-        PatternPreset("Triple", listOf(150, 150, 150, 150, 150)),
-        PatternPreset("Quick burst", repeat(5, 60, 60)),
-        PatternPreset("Heartbeat", listOf(100, 100, 100, 600, 100, 100, 100)),
-        PatternPreset("Long – short", listOf(600, 200, 150)),
-        PatternPreset("Short – long", listOf(150, 200, 600)),
-        PatternPreset("SOS", listOf(
+        PatternPreset(R.string.pattern_single_short, listOf(150)),
+        PatternPreset(R.string.pattern_single_long, listOf(800)),
+        PatternPreset(R.string.pattern_double, listOf(150, 150, 150)),
+        PatternPreset(R.string.pattern_triple, listOf(150, 150, 150, 150, 150)),
+        PatternPreset(R.string.pattern_quick_burst, repeat(5, 60, 60)),
+        PatternPreset(R.string.pattern_heartbeat, listOf(100, 100, 100, 600, 100, 100, 100)),
+        PatternPreset(R.string.pattern_long_short, listOf(600, 200, 150)),
+        PatternPreset(R.string.pattern_short_long, listOf(150, 200, 600)),
+        PatternPreset(R.string.pattern_sos, listOf(
             150, 150, 150, 150, 150, 450,
             450, 150, 450, 150, 450, 450,
             150, 150, 150, 150, 150
         )),
-        PatternPreset("Ascending", listOf(100, 150, 200, 150, 300, 150, 400)),
-        PatternPreset("Descending", listOf(400, 150, 300, 150, 200, 150, 100)),
-        PatternPreset("Double-double", listOf(120, 120, 120, 400, 120, 120, 120)),
-        PatternPreset("Slow pulse", repeat(3, 400, 400)),
-        PatternPreset("Strobe", repeat(10, 40, 80)),
-        PatternPreset("Knock knock", listOf(80, 120, 80, 500, 80, 120, 80)),
-        PatternPreset("Alarm", repeat(6, 300, 100)),
+        PatternPreset(R.string.pattern_ascending, listOf(100, 150, 200, 150, 300, 150, 400)),
+        PatternPreset(R.string.pattern_descending, listOf(400, 150, 300, 150, 200, 150, 100)),
+        PatternPreset(R.string.pattern_double_double, listOf(120, 120, 120, 400, 120, 120, 120)),
+        PatternPreset(R.string.pattern_slow_pulse, repeat(3, 400, 400)),
+        PatternPreset(R.string.pattern_strobe, repeat(10, 40, 80)),
+        PatternPreset(R.string.pattern_knock_knock, listOf(80, 120, 80, 500, 80, 120, 80)),
+        PatternPreset(R.string.pattern_alarm, repeat(6, 300, 100)),
     )
 
     val maxTotalMs: Long = all.maxOf { it.totalMs }
@@ -48,7 +49,8 @@ object PatternPresets {
     }
 
     /** Display name for a stored pattern string. */
-    fun nameFor(pattern: String?): String = findByPattern(pattern)?.name ?: "Custom"
+    fun nameFor(context: android.content.Context, pattern: String?): String =
+        findByPattern(pattern)?.name(context) ?: context.getString(R.string.pattern_custom)
 
     fun parse(pattern: String?): List<Long> =
         pattern?.split(",")?.mapNotNull { it.trim().toLongOrNull() }?.filter { it > 0 } ?: emptyList()

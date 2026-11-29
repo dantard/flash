@@ -32,8 +32,8 @@ object AlertState {
 
     /** Short description of the global conditions, for the status card. */
     fun conditionsSummary(context: Context): String = listOfNotNull(
-        if (isScreenOffOnly(context)) "screen off only" else null,
-        if (isFaceDownOnly(context)) "face down only" else null
+        if (isScreenOffOnly(context)) context.getString(R.string.cond_screen_off) else null,
+        if (isFaceDownOnly(context)) context.getString(R.string.cond_face_down) else null
     ).joinToString(" · ")
 
     /** Alert only when the phone isn't being used (applies to every app). */

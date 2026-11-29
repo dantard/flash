@@ -66,12 +66,13 @@ class StatusHeaderAdapter(
         h.subtitle.setTextColor(onCard)
         h.subtitle.alpha = 0.8f
 
-        h.title.text = if (paused) "Alerts paused" else "Alerts on"
+        val ctx = v.context
+        h.title.text = ctx.getString(if (paused) R.string.status_paused else R.string.status_on)
         h.subtitle.text = when {
-            paused -> "Tap to resume"
-            appCount == 0 -> "Add an app to get started"
-            activeCount == 1 -> "Watching 1 app"
-            else -> "Watching $activeCount of $appCount apps"
+            paused -> ctx.getString(R.string.status_tap_resume)
+            appCount == 0 -> ctx.getString(R.string.status_add_first)
+            activeCount == 1 -> ctx.getString(R.string.status_watching_one)
+            else -> ctx.getString(R.string.status_watching, activeCount, appCount)
         } + if (!paused && conditions.isNotEmpty()) " · $conditions" else ""
 
         h.switch.setOnCheckedChangeListener(null)

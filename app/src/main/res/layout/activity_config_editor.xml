@@ -16,8 +16,8 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            app:navigationContentDescription="Back"
-            app:title="Edit alert" />
+            app:navigationContentDescription="@string/back"
+            app:title="@string/editor_title_edit" />
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.core.widget.NestedScrollView
@@ -88,11 +88,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:hint="From (contact or group)"
-                app:endIconContentDescription="Pick a contact"
+                android:hint="@string/from_hint"
+                app:endIconContentDescription="@string/from_pick"
                 app:endIconDrawable="@drawable/ic_person_add"
                 app:endIconMode="custom"
-                app:helperText="Pick a contact, or type names or group names separated by commas. Leave empty for anyone"
+                app:helperText="@string/from_helper"
                 app:startIconDrawable="@drawable/ic_person">
 
                 <com.google.android.material.textfield.TextInputEditText
@@ -109,9 +109,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:hint="Only messages containing"
+                android:hint="@string/filter_hint"
                 app:endIconMode="clear_text"
-                app:helperText="Separate several words with commas. Leave empty for every message"
+                app:helperText="@string/filter_helper"
                 app:startIconDrawable="@drawable/ic_search">
 
                 <com.google.android.material.textfield.TextInputEditText
@@ -127,7 +127,7 @@
                 style="@style/SectionLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Alert with" />
+                android:text="@string/section_alert_with" />
 
             <com.google.android.material.card.MaterialCardView
                 style="?attr/materialCardViewFilledStyle"
@@ -149,7 +149,7 @@
                         android:drawableStart="@drawable/ic_flash"
                         android:drawablePadding="16dp"
                         android:drawableTint="?attr/colorOnSurfaceVariant"
-                        android:text="Flash"
+                        android:text="@string/flash"
                         android:textAppearance="?attr/textAppearanceBodyLarge" />
 
                     <com.google.android.material.materialswitch.MaterialSwitch
@@ -159,7 +159,7 @@
                         android:drawableStart="@drawable/ic_vibration"
                         android:drawablePadding="16dp"
                         android:drawableTint="?attr/colorOnSurfaceVariant"
-                        android:text="Vibration"
+                        android:text="@string/vibration"
                         android:textAppearance="?attr/textAppearanceBodyLarge" />
 
                     <com.google.android.material.materialswitch.MaterialSwitch
@@ -169,7 +169,7 @@
                         android:drawableStart="@drawable/ic_volume"
                         android:drawablePadding="16dp"
                         android:drawableTint="?attr/colorOnSurfaceVariant"
-                        android:text="Sound"
+                        android:text="@string/sound"
                         android:textAppearance="?attr/textAppearanceBodyLarge" />
 
                     <LinearLayout
@@ -194,7 +194,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Beep" />
+                                android:text="@string/sound_beep" />
 
                             <Button
                                 android:id="@+id/btnSoundTone"
@@ -202,7 +202,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Tone" />
+                                android:text="@string/sound_tone" />
                         </com.google.android.material.button.MaterialButtonToggleGroup>
 
                         <LinearLayout
@@ -218,7 +218,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:contentDescription="Beep frequency"
+                                android:contentDescription="@string/beep_frequency"
                                 android:stepSize="50"
                                 android:value="1000"
                                 android:valueFrom="200"
@@ -251,7 +251,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="Plays once when the alert starts; it can't follow the pattern"
+                            android:text="@string/tone_note"
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?attr/colorOnSurfaceVariant"
                             android:visibility="gone" />
@@ -265,7 +265,7 @@
                 style="@style/SectionLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Pattern" />
+                android:text="@string/section_pattern" />
 
             <LinearLayout
                 android:id="@+id/patternSection"
@@ -313,7 +313,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:contentDescription="Preview pattern"
+                    android:contentDescription="@string/preview_pattern"
                     app:icon="@drawable/ic_play" />
             </LinearLayout>
 
@@ -322,7 +322,7 @@
                 style="@style/SectionLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Active hours" />
+                android:text="@string/section_active_hours" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -353,15 +353,15 @@
                 style="@style/SectionLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Repeat until seen" />
+                android:text="@string/section_repeat" />
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/tilRepeat"
                 style="?attr/textInputOutlinedExposedDropdownMenuStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Repeat"
-                app:helperText="Stops when the notification is dismissed, you unlock the phone, or after 10 repeats"
+                android:hint="@string/repeat_hint"
+                app:helperText="@string/repeat_helper"
                 app:startIconDrawable="@drawable/ic_repeat">
 
                 <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -377,7 +377,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Allow exact alarms for on-time repeats"
+                android:text="@string/exact_alarm_button"
                 android:visibility="gone" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

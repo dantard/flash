@@ -140,7 +140,7 @@ class ConfigEditorActivity : AppCompatActivity() {
         etFrom = findViewById(R.id.etFrom)
         findViewById<TextInputLayout>(R.id.tilFrom).setEndIconOnClickListener {
             try { pickContact.launch(null) } catch (e: Exception) {
-                Snackbar.make(etFrom, "No contacts app available: type the name instead", Snackbar.LENGTH_SHORT).show()
+                Snackbar.make(etFrom, getString(R.string.no_contacts_app), Snackbar.LENGTH_SHORT).show()
             }
         }
         patternSelector = findViewById(R.id.patternSelector)
@@ -184,7 +184,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             val timings = PatternPresets.parse(stored)
             selectedPattern = when {
                 preset != null -> preset
-                timings.isNotEmpty() -> PatternPreset("Custom", timings).also {
+                timings.isNotEmpty() -> PatternPreset(R.string.pattern_custom, timings).also {
                     // Keep an older hand-typed pattern selectable instead of overwriting it.
                     patternChoices = listOf(it) + PatternPresets.all
                 }
@@ -210,22 +210,22 @@ class ConfigEditorActivity : AppCompatActivity() {
         setupSoundType()
         setupRepeat()
 
-        if (configId == null) supportActionBar?.title = "New alert"
-        btnStart.text = "From $startTime"
-        btnEnd.text = "To $endTime"
+        if (configId == null) supportActionBar?.title = getString(R.string.editor_title_new)
+        btnStart.text = getString(R.string.time_from, startTime)
+        btnEnd.text = getString(R.string.time_to, endTime)
         initialState = currentState()
 
         btnStart.setOnClickListener {
             showTimePicker(startTime) { time ->
                 startTime = time
-                btnStart.text = "From $startTime"
+                btnStart.text = getString(R.string.time_from, startTime)
             }
         }
 
         btnEnd.setOnClickListener {
             showTimePicker(endTime) { time ->
                 endTime = time
-                btnEnd.text = "To $endTime"
+                btnEnd.text = getString(R.string.time_to, endTime)
             }
         }
     }
@@ -277,17 +277,17 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     private fun confirmDiscard() {
         MaterialAlertDialogBuilder(this)
-            .setTitle(if (configId == null) "Save this alert?" else "Save changes?")
-            .setMessage(if (configId == null) "The new alert hasn't been saved yet." else "You have changes that haven't been saved.")
-            .setPositiveButton("Save") { _, _ -> saveConfig() }
-            .setNegativeButton("Discard") { _, _ -> finish() }
-            .setNeutralButton("Keep editing", null)
+            .setTitle(if (configId == null) R.string.save_new_title else R.string.save_changes_title)
+            .setMessage(if (configId == null) R.string.save_new_msg else R.string.save_changes_msg)
+            .setPositiveButton(R.string.action_save) { _, _ -> saveConfig() }
+            .setNegativeButton(R.string.discard) { _, _ -> finish() }
+            .setNeutralButton(R.string.keep_editing, null)
             .show()
     }
 
     private fun saveConfig() {
         if (!cbFlash.isChecked && !cbVibration.isChecked && !cbSound.isChecked) {
-            Snackbar.make(findViewById(R.id.editor_root), "Turn on at least one of flash, vibration or beep", Snackbar.LENGTH_SHORT).show()
+            Snackbar.make(findViewById(R.id.editor_root), getString(R.string.need_output), Snackbar.LENGTH_SHORT).show()
             return
         }
 
@@ -354,9 +354,9 @@ class ConfigEditorActivity : AppCompatActivity() {
     }
 
     private fun repeatLabel(minutes: Int) = when (minutes) {
-        0 -> "Off"
-        1 -> "Every minute"
-        else -> "Every $minutes minutes"
+        0 -> getString(R.string.repeat_off)
+        1 -> getString(R.string.repeat_every_minute)
+        else -> getString(R.string.repeat_every_minutes, minutes)
     }
 
     private fun setupRepeat() {
@@ -413,13 +413,13 @@ class ConfigEditorActivity : AppCompatActivity() {
     private fun launchSoundPicker() {
         val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
             .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
-            .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Alert sound")
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, getString(R.string.alert_sound_title))
             .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
             .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
             .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
                 (soundUri.ifEmpty { lastPickedUri }).takeIf { it.isNotEmpty() }?.let { Uri.parse(it) })
         try { pickSound.launch(intent) } catch (e: Exception) {
-            Snackbar.make(btnChooseSound, "No sound picker available on this phone", Snackbar.LENGTH_SHORT).show()
+            Snackbar.make(btnChooseSound, getString(R.string.no_sound_picker), Snackbar.LENGTH_SHORT).show()
             soundTypeGroup.check(R.id.btnSoundBeep)
         }
     }
@@ -441,7 +441,7 @@ class ConfigEditorActivity : AppCompatActivity() {
         if (tone) {
             val title = try {
                 RingtoneManager.getRingtone(this, Uri.parse(soundUri))?.getTitle(this)
-            } catch (e: Exception) { null } ?: "Sound"
+            } catch (e: Exception) { null } ?: getString(R.string.sound_generic)
             btnChooseSound.text = title
         }
     }
@@ -466,7 +466,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     }
 
     private fun bindPatternRow(row: View, preset: PatternPreset) {
-        row.findViewById<TextView>(R.id.tvPatternName).text = preset.name
+        row.findViewById<TextView>(R.id.tvPatternName).text = preset.name(this)
         row.findViewById<PatternView>(R.id.patternView).apply {
             timings = preset.timings
             scaleMs = PatternPresets.maxTotalMs
