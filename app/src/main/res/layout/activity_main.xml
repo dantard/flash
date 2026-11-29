@@ -12,6 +12,7 @@
         app:liftOnScrollTargetViewId="@id/rvConfigs">
 
         <com.google.android.material.appbar.CollapsingToolbarLayout
+            android:id="@+id/collapsingToolbar"
             style="?attr/collapsingToolbarLayoutLargeStyle"
             android:layout_width="match_parent"
             android:layout_height="?attr/collapsingToolbarLayoutLargeSize"
@@ -25,6 +26,11 @@
                 android:elevation="0dp"
                 app:layout_collapseMode="pin" />
         </com.google.android.material.appbar.CollapsingToolbarLayout>
+
+        <!-- Global on/off: pinned (no scroll flags), the list scrolls underneath. -->
+        <include
+            android:id="@+id/statusCard"
+            layout="@layout/view_status_card" />
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.recyclerview.widget.RecyclerView

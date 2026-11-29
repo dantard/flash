@@ -158,6 +158,18 @@ class FlashNotificationService : NotificationListenerService() {
             return
         }
 
+        // Log what triggered this config (also messages folded into a debounced burst).
+        val postedAt = System.currentTimeMillis()
+        AlertHistory.add(this, config.id, fresh.map { m ->
+            val sender = m.sender.ifEmpty { title }
+            val who = if (conversation.isNotEmpty() && !conversation.equals(sender, ignoreCase = true))
+                "$conversation · $sender" else sender
+            AlertHistory.Entry(if (m.time > 0) m.time else postedAt, who, m.text)
+        })
+
+        // Silent config (no flash, vibration or sound): only logged above.
+        if (!config.useFlash && !config.useVibration && !config.useSound) return
+
         val now = SystemClock.elapsedRealtime()
         // Per config, so an "xxx" right after an "hhh" in the same app still alerts.
         if (now - (lastAlertAt[config.id] ?: 0L) < DEBOUNCE_MS) {

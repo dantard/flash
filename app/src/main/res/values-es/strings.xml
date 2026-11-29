@@ -41,7 +41,7 @@
     <string name="action_delete">Eliminar</string>
     <string name="no_contacts_app">No hay app de contactos: escribe el nombre</string>
     <string name="no_sound_picker">Este teléfono no tiene selector de sonidos</string>
-    <string name="need_output">Activa al menos flash, vibración o sonido</string>
+    <string name="chip_silent">Silencioso · solo historial</string>
     <string name="save_new_title">¿Guardar este aviso?</string>
     <string name="save_changes_title">¿Guardar los cambios?</string>
     <string name="save_new_msg">El nuevo aviso aún no se ha guardado.</string>
@@ -142,4 +142,23 @@
     <string name="about_privacy">Privacidad</string>
     <string name="about_privacy_sum">Las notificaciones se leen solo en tu teléfono. No se recopila ni se envía nada.</string>
     <string name="about_copyright">© %1$d Kneading Cat</string>
+    <string name="history_title">Mensajes que han avisado</string>
+    <string name="history_empty">Ningún mensaje ha activado este aviso todavía</string>
+    <string name="history_clear">Eliminar todos</string>
+    <string name="history_clear_title">¿Eliminar todos los mensajes?</string>
+    <string name="history_clear_msg">Se vaciará la lista de mensajes que han activado este aviso.</string>
+    <string name="history_cleared">Mensajes eliminados</string>
+    <string name="menu_history">Historial</string>
+    <string name="delete_alert_title">¿Eliminar el aviso de %1$s?</string>
+    <string name="delete_alert_msg">Se borrarán sus ajustes y su historial de mensajes.</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d seleccionado</item>
+        <item quantity="other">%d seleccionados</item>
+    </plurals>
+    <plurals name="delete_alerts_title">
+        <item quantity="one">¿Eliminar %d aviso?</item>
+        <item quantity="other">¿Eliminar %d avisos?</item>
+    </plurals>
+    <string name="delete_alerts_msg">Se borrarán sus ajustes y su historial de mensajes.</string>
+    <string name="selection_cancel">Cancelar selección</string>
 </resources>

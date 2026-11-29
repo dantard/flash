@@ -17,8 +17,13 @@ class FlashConfigAdapter(
     private var configs: List<FlashConfig>,
     private val onToggle: (FlashConfig, Boolean) -> Unit,
     private val onClick: (FlashConfig) -> Unit,
-    private val onTest: (FlashConfig) -> Unit
+    private val onTest: (FlashConfig) -> Unit,
+    private val onSelectionChanged: (count: Int) -> Unit
 ) : RecyclerView.Adapter<FlashConfigAdapter.ViewHolder>() {
+
+    /** Ids of the cards selected with a long press (selection mode while not empty). */
+    val selected = LinkedHashSet<String>()
+    val selectedConfigs: List<FlashConfig> get() = configs.filter { it.id in selected }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val ivIcon: ImageView = view.findViewById(R.id.ivAppIcon)
@@ -36,6 +41,7 @@ class FlashConfigAdapter(
         val chipGroup: ChipGroup = view.findViewById(R.id.chipGroup)
         val switchEnabled: MaterialSwitch = view.findViewById(R.id.switchEnabled)
         val btnTest: View = view.findViewById(R.id.btnTest)
+        val card = view as com.google.android.material.card.MaterialCardView
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -73,6 +79,9 @@ class FlashConfigAdapter(
         val ctx = holder.itemView.context
         holder.chipGroup.removeAllViews()
         fun chip(text: String, icon: Int) = holder.chipGroup.addView(makeChip(holder.chipGroup, text, icon))
+        // No output at all: the alert only logs its messages.
+        if (!config.useFlash && !config.useVibration && !config.useSound)
+            chip(ctx.getString(R.string.chip_silent), R.drawable.ic_history)
         if (config.useFlash) chip(ctx.getString(R.string.flash), R.drawable.ic_flash)
         if (config.useVibration) chip(ctx.getString(R.string.chip_vibrate), R.drawable.ic_vibration)
         if (config.useSound) chip(
@@ -96,8 +105,48 @@ class FlashConfigAdapter(
             onToggle(config, isChecked)
         }
 
-        holder.itemView.setOnClickListener { onClick(config) }
+        holder.itemView.setOnClickListener {
+            if (selected.isEmpty()) onClick(config) else toggleSelection(holder, config)
+        }
+        holder.itemView.setOnLongClickListener { toggleSelection(holder, config); true }
         holder.btnTest.setOnClickListener { onTest(config) }
+        bindSelection(holder, config)
+    }
+
+    private fun toggleSelection(holder: ViewHolder, config: FlashConfig) {
+        if (!selected.remove(config.id)) selected.add(config.id)
+        // Entering or leaving selection mode changes every card (switches, test buttons).
+        if (selected.size <= 1) notifyDataSetChanged() else bindSelection(holder, config)
+        onSelectionChanged(selected.size)
+    }
+
+    fun clearSelection() {
+        if (selected.isEmpty()) return
+        selected.clear()
+        notifyDataSetChanged()
+        onSelectionChanged(0)
+    }
+
+    /** Selected: a primary outline, and a check in place of the app icon. */
+    private fun bindSelection(holder: ViewHolder, config: FlashConfig) {
+        val isSelected = config.id in selected
+        val card = holder.card
+        val d = card.resources.displayMetrics.density
+        if (isSelected) {
+            card.strokeColor = MaterialColors.getColor(card, androidx.appcompat.R.attr.colorPrimary)
+            card.strokeWidth = (2 * d).toInt()
+            holder.ivIcon.setImageResource(R.drawable.ic_check_circle)
+            holder.ivIcon.imageTintList = ColorStateList.valueOf(card.strokeColor)
+            holder.ivIcon.alpha = 1f
+        } else {
+            card.strokeWidth = 0
+            holder.ivIcon.imageTintList = null
+            holder.ivIcon.setImageDrawable(config.icon)
+        }
+        // While selecting, taps select: the switch and test button are inactive.
+        val idle = selected.isEmpty()
+        holder.switchEnabled.isEnabled = idle
+        holder.btnTest.isEnabled = idle
     }
 
     private val soundTitles = HashMap<String, String>()
@@ -145,6 +194,7 @@ class FlashConfigAdapter(
 
     fun updateData(newConfigs: List<FlashConfig>) {
         configs = newConfigs
+        selected.retainAll(newConfigs.map { it.id }.toSet())
         notifyDataSetChanged()
     }
 }

@@ -12,8 +12,12 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
 
-/** First row of the main list: the global on/off status card, plus the list label / empty state. */
+/**
+ * The global on/off status card, pinned above the list in [card], plus the first row of the
+ * list: its label, or the empty state.
+ */
 class StatusHeaderAdapter(
+    private val card: MaterialCardView,
     private val onToggle: (enabled: Boolean) -> Unit
 ) : RecyclerView.Adapter<StatusHeaderAdapter.VH>() {
 
@@ -22,13 +26,13 @@ class StatusHeaderAdapter(
     private var appCount = 0
     private var activeCount = 0
 
+    private val iconBg: View = card.findViewById(R.id.statusIconBg)
+    private val icon: ImageView = card.findViewById(R.id.statusIcon)
+    private val title: TextView = card.findViewById(R.id.statusTitle)
+    private val subtitle: TextView = card.findViewById(R.id.statusSubtitle)
+    private val switch: MaterialSwitch = card.findViewById(R.id.statusSwitch)
+
     class VH(view: View) : RecyclerView.ViewHolder(view) {
-        val card: MaterialCardView = view.findViewById(R.id.statusCard)
-        val iconBg: View = view.findViewById(R.id.statusIconBg)
-        val icon: ImageView = view.findViewById(R.id.statusIcon)
-        val title: TextView = view.findViewById(R.id.statusTitle)
-        val subtitle: TextView = view.findViewById(R.id.statusSubtitle)
-        val switch: MaterialSwitch = view.findViewById(R.id.statusSwitch)
         val listLabel: View = view.findViewById(R.id.listLabel)
         val emptyState: View = view.findViewById(R.id.emptyState)
     }
@@ -38,6 +42,7 @@ class StatusHeaderAdapter(
         this.conditions = conditions
         this.appCount = appCount
         this.activeCount = activeCount
+        bindCard()
         notifyItemChanged(0)
     }
 
@@ -47,7 +52,12 @@ class StatusHeaderAdapter(
         VH(LayoutInflater.from(parent.context).inflate(R.layout.item_status_header, parent, false))
 
     override fun onBindViewHolder(h: VH, position: Int) {
-        val v = h.itemView
+        h.listLabel.visibility = if (appCount > 0) View.VISIBLE else View.GONE
+        h.emptyState.visibility = if (appCount == 0) View.VISIBLE else View.GONE
+    }
+
+    private fun bindCard() {
+        val v = card
         fun color(attr: Int) = MaterialColors.getColor(v, attr)
 
         val cardBg: Int; val onCard: Int; val circle: Int; val onCircle: Int
@@ -58,29 +68,26 @@ class StatusHeaderAdapter(
             cardBg = color(M.attr.colorPrimaryContainer); onCard = color(M.attr.colorOnPrimaryContainer)
             circle = color(androidx.appcompat.R.attr.colorPrimary); onCircle = color(M.attr.colorOnPrimary)
         }
-        h.card.setCardBackgroundColor(cardBg)
-        h.iconBg.backgroundTintList = ColorStateList.valueOf(circle)
-        h.icon.setImageResource(if (paused) R.drawable.ic_pause else R.drawable.ic_bolt)
-        h.icon.imageTintList = ColorStateList.valueOf(onCircle)
-        h.title.setTextColor(onCard)
-        h.subtitle.setTextColor(onCard)
-        h.subtitle.alpha = 0.8f
+        card.setCardBackgroundColor(cardBg)
+        iconBg.backgroundTintList = ColorStateList.valueOf(circle)
+        icon.setImageResource(if (paused) R.drawable.ic_pause else R.drawable.ic_bolt)
+        icon.imageTintList = ColorStateList.valueOf(onCircle)
+        title.setTextColor(onCard)
+        subtitle.setTextColor(onCard)
+        subtitle.alpha = 0.8f
 
         val ctx = v.context
-        h.title.text = ctx.getString(if (paused) R.string.status_paused else R.string.status_on)
-        h.subtitle.text = when {
+        title.text = ctx.getString(if (paused) R.string.status_paused else R.string.status_on)
+        subtitle.text = when {
             paused -> ctx.getString(R.string.status_tap_resume)
             appCount == 0 -> ctx.getString(R.string.status_add_first)
             activeCount == 1 -> ctx.getString(R.string.status_watching_one)
             else -> ctx.getString(R.string.status_watching, activeCount, appCount)
         } + if (!paused && conditions.isNotEmpty()) " · $conditions" else ""
 
-        h.switch.setOnCheckedChangeListener(null)
-        h.switch.isChecked = !paused
-        h.switch.setOnCheckedChangeListener { _, checked -> onToggle(checked) }
-        h.card.setOnClickListener { h.switch.toggle() }
-
-        h.listLabel.visibility = if (appCount > 0) View.VISIBLE else View.GONE
-        h.emptyState.visibility = if (appCount == 0) View.VISIBLE else View.GONE
+        switch.setOnCheckedChangeListener(null)
+        switch.isChecked = !paused
+        switch.setOnCheckedChangeListener { _, checked -> onToggle(checked) }
+        card.setOnClickListener { switch.toggle() }
     }
 }

@@ -33,6 +33,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: FlashConfigAdapter
     private val configs = mutableListOf<FlashConfig>()
     private lateinit var header: StatusHeaderAdapter
+    private lateinit var toolbar: com.google.android.material.appbar.MaterialToolbar
+    private lateinit var collapsingToolbar: com.google.android.material.appbar.CollapsingToolbarLayout
+    private lateinit var fabAdd: ExtendedFloatingActionButton
+
+    /** Back leaves selection mode first. */
+    private val selectionBack = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { adapter.clearSelection() }
+    }
     private val testManager by lazy { FlashManager(this) }
 
     private var promptShownThisSession = false
@@ -93,21 +101,27 @@ class MainActivity : AppCompatActivity() {
             refreshHeader()
         }, { config ->
             openConfigEditor(config.packageName, config.id)
-        }, { config -> testAlert(config) })
-        header = StatusHeaderAdapter { enabled ->
+        }, { config -> testAlert(config) }, { count -> onSelectionChanged(count) })
+        header = StatusHeaderAdapter(findViewById(R.id.statusCard)) { enabled ->
             AlertState.setPaused(this, !enabled)
             refreshHeader()
         }
 
-        val toolbar = findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)
-        toolbar.inflateMenu(R.menu.menu_main)
+        toolbar = findViewById(R.id.toolbar)
+        collapsingToolbar = findViewById(R.id.collapsingToolbar)
+        this.fabAdd = fabAdd
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_settings -> { startActivity(Intent(this, SettingsActivity::class.java)); true }
                 R.id.action_about -> { startActivity(Intent(this, AboutActivity::class.java)); true }
+                R.id.action_history -> { adapter.selectedConfigs.firstOrNull()?.let { openHistory(it) }; true }
+                R.id.action_delete -> { confirmDelete(adapter.selectedConfigs); true }
                 else -> false
             }
         }
+        toolbar.setNavigationOnClickListener { adapter.clearSelection() }
+        onBackPressedDispatcher.addCallback(this, selectionBack)
+        updateToolbar(0)
         rvConfigs.adapter = ConcatAdapter(header, adapter)
 
         fabAdd.setOnClickListener {
@@ -232,6 +246,69 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         testManager.release()
         super.onDestroy()
+    }
+
+    private fun onSelectionChanged(count: Int) {
+        selectionBack.isEnabled = count > 0
+        updateToolbar(count)
+    }
+
+    /**
+     * Normal: app name, settings and about. Selecting: close button, "N selected", and
+     * History (one card only) and Delete.
+     */
+    private fun updateToolbar(count: Int) {
+        toolbar.menu.clear()
+        if (count == 0) {
+            toolbar.inflateMenu(R.menu.menu_main)
+            toolbar.navigationIcon = null
+            collapsingToolbar.title = getString(R.string.app_name)
+            fabAdd.show()
+        } else {
+            toolbar.inflateMenu(R.menu.menu_selection)
+            toolbar.menu.findItem(R.id.action_history)?.isVisible = count == 1
+            toolbar.setNavigationIcon(R.drawable.ic_close)
+            toolbar.setNavigationContentDescription(R.string.selection_cancel)
+            collapsingToolbar.title = resources.getQuantityString(R.plurals.selected_count, count, count)
+            fabAdd.hide()
+        }
+    }
+
+    private fun openHistory(config: FlashConfig) {
+        startActivity(Intent(this, HistoryActivity::class.java)
+            .putExtra(HistoryActivity.EXTRA_CONFIG_ID, config.id)
+            .putExtra(HistoryActivity.EXTRA_APP_NAME, config.appName))
+        adapter.clearSelection()
+    }
+
+    private fun confirmDelete(toDelete: List<FlashConfig>) {
+        if (toDelete.isEmpty()) return
+        val title = if (toDelete.size == 1) getString(R.string.delete_alert_title, toDelete[0].appName)
+                    else resources.getQuantityString(R.plurals.delete_alerts_title, toDelete.size, toDelete.size)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setMessage(if (toDelete.size == 1) R.string.delete_alert_msg else R.string.delete_alerts_msg)
+            .setPositiveButton(R.string.action_delete) { _, _ ->
+                toDelete.forEach { deleteConfig(it.id) }
+                adapter.clearSelection()
+                loadConfigs()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun deleteConfig(id: String) {
+        val prefs = getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
+        val ids = prefs.getStringSet("config_ids", emptySet())?.toMutableSet() ?: mutableSetOf()
+        ids.remove(id)
+        prefs.edit().apply {
+            putStringSet("config_ids", ids)
+            listOf("package", "filter", "from", "pattern", "start_time", "end_time", "enabled",
+                "use_flash", "use_vibration", "use_sound", "tone_hz", "sound_uri",
+                "screen_off_only", "repeat_min").forEach { remove("${id}_$it") }
+            apply()
+        }
+        AlertHistory.clear(this, id)
     }
 
     private fun saveEnabledState(configId: String, isEnabled: Boolean) {

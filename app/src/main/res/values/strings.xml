@@ -41,7 +41,7 @@
     <string name="action_delete">Delete</string>
     <string name="no_contacts_app">No contacts app available: type the name instead</string>
     <string name="no_sound_picker">No sound picker available on this phone</string>
-    <string name="need_output">Turn on at least one of flash, vibration or sound</string>
+    <string name="chip_silent">Silent · history only</string>
     <string name="save_new_title">Save this alert?</string>
     <string name="save_changes_title">Save changes?</string>
     <string name="save_new_msg">The new alert hasn\'t been saved yet.</string>
@@ -142,4 +142,23 @@
     <string name="about_privacy">Privacy</string>
     <string name="about_privacy_sum">Notifications are read on your phone only. Nothing is collected or sent anywhere.</string>
     <string name="about_copyright">© %1$d Kneading Cat</string>
+    <string name="history_title">Triggered messages</string>
+    <string name="history_empty">No message has triggered this alert yet</string>
+    <string name="history_clear">Delete all</string>
+    <string name="history_clear_title">Delete all messages?</string>
+    <string name="history_clear_msg">The list of messages that triggered this alert will be emptied.</string>
+    <string name="history_cleared">Messages deleted</string>
+    <string name="menu_history">History</string>
+    <string name="delete_alert_title">Delete the %1$s alert?</string>
+    <string name="delete_alert_msg">Its settings and message history will be removed.</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="delete_alerts_title">
+        <item quantity="one">Delete %d alert?</item>
+        <item quantity="other">Delete %d alerts?</item>
+    </plurals>
+    <string name="delete_alerts_msg">Their settings and message history will be removed.</string>
+    <string name="selection_cancel">Cancel selection</string>
 </resources>

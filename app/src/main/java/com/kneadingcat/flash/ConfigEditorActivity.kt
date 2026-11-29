@@ -232,7 +232,6 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_config_editor, menu)
-        menu.findItem(R.id.action_delete)?.isVisible = configId != null
         return true
     }
 
@@ -240,10 +239,6 @@ class ConfigEditorActivity : AppCompatActivity() {
         return when (item.itemId) {
             R.id.action_save -> {
                 saveConfig()
-                true
-            }
-            R.id.action_delete -> {
-                deleteConfig()
                 true
             }
 
@@ -286,11 +281,6 @@ class ConfigEditorActivity : AppCompatActivity() {
     }
 
     private fun saveConfig() {
-        if (!cbFlash.isChecked && !cbVibration.isChecked && !cbSound.isChecked) {
-            Snackbar.make(findViewById(R.id.editor_root), getString(R.string.need_output), Snackbar.LENGTH_SHORT).show()
-            return
-        }
-
         val prefs = getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
         val filter = etFilter.text.toString()
         val pattern = selectedPattern.pattern
@@ -318,35 +308,6 @@ class ConfigEditorActivity : AppCompatActivity() {
             if (configId == null) {
                 putBoolean("${id}_enabled", true)
             }
-            apply()
-        }
-        setResult(Activity.RESULT_OK)
-        finish()
-    }
-
-    private fun deleteConfig() {
-        if (configId == null) return finish()
-        
-        val prefs = getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
-        val configIds = prefs.getStringSet("config_ids", mutableSetOf())?.toMutableSet() ?: mutableSetOf()
-        configIds.remove(configId)
-        
-        prefs.edit().apply {
-            putStringSet("config_ids", configIds)
-            remove("${configId}_package")
-            remove("${configId}_filter")
-            remove("${configId}_from")
-            remove("${configId}_pattern")
-            remove("${configId}_start_time")
-            remove("${configId}_end_time")
-            remove("${configId}_enabled")
-            remove("${configId}_use_flash")
-            remove("${configId}_use_vibration")
-            remove("${configId}_use_sound")
-            remove("${configId}_tone_hz")
-            remove("${configId}_sound_uri")
-            remove("${configId}_screen_off_only")
-            remove("${configId}_repeat_min")
             apply()
         }
         setResult(Activity.RESULT_OK)
