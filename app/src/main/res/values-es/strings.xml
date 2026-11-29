@@ -69,7 +69,6 @@
     <string name="or_joiner">" o "</string>
     <string name="chip_vibrate">Vibrar</string>
     <string name="chip_beep">Pitido %1$d Hz</string>
-    <string name="chip_all_day">Todo el día</string>
     <string name="chip_every_min">Cada min</string>
     <string name="chip_every_n_min">Cada %1$d min</string>
     <string name="battery_title">Mantener los avisos activos</string>

@@ -69,7 +69,6 @@
     <string name="or_joiner">" or "</string>
     <string name="chip_vibrate">Vibrate</string>
     <string name="chip_beep">Beep %1$d Hz</string>
-    <string name="chip_all_day">All day</string>
     <string name="chip_every_min">Every min</string>
     <string name="chip_every_n_min">Every %1$d min</string>
     <string name="battery_title">Keep alerts working</string>

@@ -78,6 +78,11 @@ class FlashConfigAdapter(
         holder.filtersBlock.visibility = if (from.isEmpty() && words.isEmpty()) View.GONE else View.VISIBLE
 
         holder.patternRow.visibility = if (config.usesPattern) View.VISIBLE else View.GONE
+        // Close the gaps left by hidden rows.
+        val d = holder.itemView.resources.displayMetrics.density
+        val hasFilters = from.isNotEmpty() || words.isNotEmpty()
+        (holder.details.layoutParams as ViewGroup.MarginLayoutParams).topMargin = ((if (hasFilters) 12 else 8) * d).toInt()
+        (holder.chipGroup.layoutParams as ViewGroup.MarginLayoutParams).topMargin = ((if (config.usesPattern) 10 else 0) * d).toInt()
         holder.tvPattern.text = PatternPresets.nameFor(holder.itemView.context, config.pattern)
         val timings = PatternPresets.parse(config.pattern)
         holder.patternView.apply {
@@ -98,11 +103,9 @@ class FlashConfigAdapter(
             if (config.soundUri.isEmpty()) ctx.getString(R.string.chip_beep, config.toneHz) else soundTitle(ctx, config.soundUri),
             R.drawable.ic_volume
         )
-        chip(
-            if (config.startTime == "00:00" && config.endTime == "23:59") ctx.getString(R.string.chip_all_day)
-            else "${config.startTime}–${config.endTime}",
-            R.drawable.ic_schedule
-        )
+        // Active hours only when limited; all day is the default and goes unsaid.
+        if (!(config.startTime == "00:00" && config.endTime == "23:59"))
+            chip("${config.startTime}–${config.endTime}", R.drawable.ic_schedule)
         if (config.repeatMinutes > 0) chip(if (config.repeatMinutes == 1) ctx.getString(R.string.chip_every_min) else ctx.getString(R.string.chip_every_n_min, config.repeatMinutes), R.drawable.ic_repeat)
 
         setDimmed(holder, !config.isEnabled)
