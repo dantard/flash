@@ -26,6 +26,9 @@ class FlashConfigAdapter(
         val tvName: TextView = view.findViewById(R.id.tvAppName)
         val tvFilter: TextView = view.findViewById(R.id.tvFilter)
         val tvFrom: TextView = view.findViewById(R.id.tvFrom)
+        val rowFrom: View = view.findViewById(R.id.rowFrom)
+        val rowFilter: View = view.findViewById(R.id.rowFilter)
+        val filtersBlock: View = view.findViewById(R.id.filtersBlock)
         val tvPattern: TextView = view.findViewById(R.id.tvPattern)
         val patternView: PatternView = view.findViewById(R.id.patternView)
         val chipGroup: ChipGroup = view.findViewById(R.id.chipGroup)
@@ -43,16 +46,18 @@ class FlashConfigAdapter(
         val config = configs[position]
         holder.ivIcon.setImageDrawable(config.icon)
         holder.tvName.text = config.appName
-        // Who and what: set values in full colour, "any" placeholders dimmed.
+        // Who and what, full width; rows are hidden when not set.
         val strong = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurface)
-        val weak = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurfaceVariant)
         fun items(s: String) = s.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         val from = items(config.fromFilter)
         val words = items(config.filterText)
-        holder.tvFrom.text = if (from.isEmpty()) "Anyone" else from.joinToString(", ")
-        holder.tvFrom.setTextColor(if (from.isEmpty()) weak else strong)
-        holder.tvFilter.text = if (words.isEmpty()) "Any message" else words.joinToString(" or ") { "“$it”" }
-        holder.tvFilter.setTextColor(if (words.isEmpty()) weak else strong)
+        holder.tvFrom.text = from.joinToString(", ")
+        holder.tvFilter.text = words.joinToString(" or ") { "“$it”" }
+        holder.tvFrom.setTextColor(strong)
+        holder.tvFilter.setTextColor(strong)
+        holder.rowFrom.visibility = if (from.isEmpty()) View.GONE else View.VISIBLE
+        holder.rowFilter.visibility = if (words.isEmpty()) View.GONE else View.VISIBLE
+        holder.filtersBlock.visibility = if (from.isEmpty() && words.isEmpty()) View.GONE else View.VISIBLE
 
         holder.tvPattern.text = PatternPresets.nameFor(config.pattern)
         val timings = PatternPresets.parse(config.pattern)
@@ -116,6 +121,7 @@ class FlashConfigAdapter(
         val alpha = if (dimmed) 0.45f else 1f
         holder.ivIcon.alpha = alpha
         holder.headerText.alpha = alpha
+        holder.filtersBlock.alpha = alpha
         holder.details.alpha = alpha
     }
 
