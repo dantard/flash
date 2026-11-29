@@ -92,10 +92,13 @@ class MainActivity : AppCompatActivity() {
         }, { config ->
             openConfigEditor(config.packageName, config.id)
         })
-        header = StatusHeaderAdapter { enabled ->
-            AlertState.setPaused(this, !enabled)
-            refreshHeader()
-        }
+        header = StatusHeaderAdapter(
+            onToggle = { enabled ->
+                AlertState.setPaused(this, !enabled)
+                refreshHeader()
+            },
+            onScreenOffOnly = { AlertState.setScreenOffOnly(this, it) }
+        )
         rvConfigs.adapter = ConcatAdapter(header, adapter)
 
         fabAdd.setOnClickListener {
@@ -206,9 +209,8 @@ class MainActivity : AppCompatActivity() {
                 val useSound = prefs.getBoolean("${id}_use_sound", false)
                 val toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ)
                 val repeatMinutes = prefs.getInt("${id}_repeat_min", 0)
-                val screenOffOnly = prefs.getBoolean("${id}_screen_off_only", false)
 
-                configs.add(FlashConfig(id, pkg, name, icon, pattern, filterText, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes, screenOffOnly))
+                configs.add(FlashConfig(id, pkg, name, icon, pattern, filterText, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes))
             } catch (e: PackageManager.NameNotFoundException) {
                 // App uninstalled
             }
@@ -219,7 +221,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshHeader() {
-        header.update(AlertState.isPaused(this), configs.size, configs.count { it.isEnabled })
+        header.update(AlertState.isPaused(this), AlertState.isScreenOffOnly(this), configs.size, configs.count { it.isEnabled })
     }
 
     private fun saveEnabledState(configId: String, isEnabled: Boolean) {

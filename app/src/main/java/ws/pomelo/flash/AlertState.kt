@@ -8,6 +8,15 @@ import android.service.quicksettings.TileService
 object AlertState {
     private const val PREFS = "FlashPrefs"
     private const val KEY_PAUSED = "paused"
+    private const val KEY_SCREEN_OFF_ONLY = "screen_off_only"
+
+    /** Alert only when the phone isn't being used (applies to every app). */
+    fun isScreenOffOnly(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SCREEN_OFF_ONLY, false)
+
+    fun setScreenOffOnly(context: Context, value: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_SCREEN_OFF_ONLY, value).apply()
+    }
 
     fun isPaused(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAUSED, false)

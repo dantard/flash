@@ -138,7 +138,7 @@ class FlashNotificationService : NotificationListenerService() {
             ?: return
 
         if (!isCurrentTimeInRange(config.start, config.end)) return
-        if (config.screenOffOnly && isScreenInUse()) {
+        if (AlertState.isScreenOffOnly(this) && isScreenInUse()) {
             Log.d(TAG, "Screen is on: skipping alert for $pkg")
             return
         }
@@ -185,7 +185,7 @@ class FlashNotificationService : NotificationListenerService() {
         }
 
         // Screen on but locked (e.g. lit by another notification): skip this round if required.
-        if (!(c.screenOffOnly && isScreenInUse())) play(c)
+        if (!(AlertState.isScreenOffOnly(this) && isScreenInUse())) play(c)
 
         repeat.count++
         if (repeat.count < MAX_REPEATS) scheduleRepeat(key, c.repeatMinutes)
@@ -252,8 +252,7 @@ class FlashNotificationService : NotificationListenerService() {
         val useVibration: Boolean,
         val useSound: Boolean,
         val toneHz: Int,
-        val repeatMinutes: Int,
-        val screenOffOnly: Boolean
+        val repeatMinutes: Int
     ) {
         companion object {
             fun load(prefs: android.content.SharedPreferences, id: String) = FlashConfigData(
@@ -266,8 +265,7 @@ class FlashNotificationService : NotificationListenerService() {
                 useVibration = prefs.getBoolean("${id}_use_vibration", false),
                 useSound = prefs.getBoolean("${id}_use_sound", false),
                 toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ),
-                repeatMinutes = prefs.getInt("${id}_repeat_min", 0),
-                screenOffOnly = prefs.getBoolean("${id}_screen_off_only", false)
+                repeatMinutes = prefs.getInt("${id}_repeat_min", 0)
             )
         }
     }

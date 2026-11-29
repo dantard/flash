@@ -60,7 +60,6 @@ class ConfigEditorActivity : AppCompatActivity() {
     private lateinit var sliderTone: Slider
     private lateinit var tvToneHz: TextView
     private lateinit var toneContainer: View
-    private lateinit var swScreenOff: CompoundButton
     private lateinit var acRepeat: MaterialAutoCompleteTextView
     private lateinit var btnExactAlarm: View
     private var repeatMinutes = 0
@@ -110,7 +109,6 @@ class ConfigEditorActivity : AppCompatActivity() {
         sliderTone = findViewById(R.id.sliderTone)
         tvToneHz = findViewById(R.id.tvToneHz)
         toneContainer = findViewById(R.id.toneContainer)
-        swScreenOff = findViewById(R.id.swScreenOff)
         acRepeat = findViewById(R.id.acRepeat)
         btnExactAlarm = findViewById(R.id.btnExactAlarm)
         
@@ -138,7 +136,6 @@ class ConfigEditorActivity : AppCompatActivity() {
             cbVibration.isChecked = prefs.getBoolean("${configId}_use_vibration", false)
             cbSound.isChecked = prefs.getBoolean("${configId}_use_sound", false)
             setToneHz(prefs.getInt("${configId}_tone_hz", FlashManager.DEFAULT_TONE_HZ))
-            swScreenOff.isChecked = prefs.getBoolean("${configId}_screen_off_only", false)
             repeatMinutes = prefs.getInt("${configId}_repeat_min", 0)
         } else {
             cbFlash.isChecked = true
@@ -194,7 +191,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     private fun currentState(): String = listOf(
         etFilter.text.toString(), selectedPattern.pattern, startTime, endTime,
         cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(),
-        swScreenOff.isChecked, repeatMinutes
+        repeatMinutes
     ).joinToString("|")
 
     // A new alert is not stored until saved, so always ask.
@@ -236,7 +233,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             putBoolean("${id}_use_vibration", cbVibration.isChecked)
             putBoolean("${id}_use_sound", cbSound.isChecked)
             putInt("${id}_tone_hz", sliderTone.value.toInt())
-            putBoolean("${id}_screen_off_only", swScreenOff.isChecked)
+            remove("${id}_screen_off_only") // now a global setting
             putInt("${id}_repeat_min", repeatMinutes)
             if (configId == null) {
                 putBoolean("${id}_enabled", true)

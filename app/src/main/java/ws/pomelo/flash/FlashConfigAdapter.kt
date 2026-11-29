@@ -62,7 +62,6 @@ class FlashConfigAdapter(
             R.drawable.ic_schedule
         )
         if (config.repeatMinutes > 0) chip(if (config.repeatMinutes == 1) "Every min" else "Every ${config.repeatMinutes} min", R.drawable.ic_repeat)
-        if (config.screenOffOnly) chip("Screen off", R.drawable.ic_screen_off)
 
         setDimmed(holder, !config.isEnabled)
 

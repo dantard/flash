@@ -271,17 +271,6 @@
                     app:icon="@drawable/ic_schedule" />
             </LinearLayout>
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/swScreenOff"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="8dp"
-                android:drawableStart="@drawable/ic_screen_off"
-                android:drawablePadding="16dp"
-                android:drawableTint="?attr/colorOnSurfaceVariant"
-                android:text="Only when the screen is off"
-                android:textAppearance="?attr/textAppearanceBodyLarge" />
-
             <!-- Repeat -->
             <TextView
                 style="@style/SectionLabel"
