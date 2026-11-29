@@ -191,7 +191,7 @@ class FlashNotificationService : NotificationListenerService() {
     }
 
     private fun play(c: FlashConfigData) {
-        flashManager.playPattern(c.pattern, c.useFlash, c.useVibration, c.useSound, c.toneHz)
+        flashManager.playPattern(c.pattern, c.useFlash, c.useVibration, c.useSound, c.toneHz, c.soundUri)
     }
 
     // ---- Incoming calls -----------------------------------------------------------------------
@@ -337,6 +337,7 @@ class FlashNotificationService : NotificationListenerService() {
         val useVibration: Boolean,
         val useSound: Boolean,
         val toneHz: Int,
+        val soundUri: String,
         val repeatMinutes: Int
     ) {
         companion object {
@@ -351,6 +352,7 @@ class FlashNotificationService : NotificationListenerService() {
                 useVibration = prefs.getBoolean("${id}_use_vibration", false),
                 useSound = prefs.getBoolean("${id}_use_sound", false),
                 toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ),
+                soundUri = prefs.getString("${id}_sound_uri", "") ?: "",
                 repeatMinutes = prefs.getInt("${id}_repeat_min", 0)
             )
         }

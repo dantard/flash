@@ -10,6 +10,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
+import android.media.RingtoneManager
+import com.google.android.material.button.MaterialButtonToggleGroup
 import android.provider.Settings
 import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.material.textfield.TextInputLayout
@@ -76,6 +78,27 @@ class ConfigEditorActivity : AppCompatActivity() {
     private lateinit var acRepeat: MaterialAutoCompleteTextView
     private lateinit var btnExactAlarm: View
     private var repeatMinutes = 0
+    /** Notification tone to play instead of the beep; empty = beep. */
+    private var soundUri = ""
+    private var lastPickedUri = ""
+    private lateinit var soundTypeGroup: MaterialButtonToggleGroup
+    private lateinit var beepRow: View
+    private lateinit var btnChooseSound: Button
+    private lateinit var tvToneNote: View
+
+    private val pickSound = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != Activity.RESULT_OK) {
+            if (soundUri.isEmpty()) soundTypeGroup.check(R.id.btnSoundBeep) // cancelled with nothing chosen
+            return@registerForActivityResult
+        }
+        @Suppress("DEPRECATION")
+        val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        if (uri == null) { soundTypeGroup.check(R.id.btnSoundBeep); return@registerForActivityResult }
+        soundUri = uri.toString()
+        lastPickedUri = soundUri
+        updateSoundUi()
+        previewManager.playPattern(selectedPattern.pattern, false, false, true, sliderTone.value.toInt(), soundUri)
+    }
     private var initialState = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -128,6 +151,10 @@ class ConfigEditorActivity : AppCompatActivity() {
         sliderTone = findViewById(R.id.sliderTone)
         tvToneHz = findViewById(R.id.tvToneHz)
         toneContainer = findViewById(R.id.toneContainer)
+        soundTypeGroup = findViewById(R.id.soundTypeGroup)
+        beepRow = findViewById(R.id.beepRow)
+        btnChooseSound = findViewById(R.id.btnChooseSound)
+        tvToneNote = findViewById(R.id.tvToneNote)
         acRepeat = findViewById(R.id.acRepeat)
         btnExactAlarm = findViewById(R.id.btnExactAlarm)
         
@@ -166,6 +193,8 @@ class ConfigEditorActivity : AppCompatActivity() {
             cbSound.isChecked = prefs.getBoolean("${configId}_use_sound", false)
             setToneHz(prefs.getInt("${configId}_tone_hz", FlashManager.DEFAULT_TONE_HZ))
             repeatMinutes = prefs.getInt("${configId}_repeat_min", 0)
+            soundUri = prefs.getString("${configId}_sound_uri", "") ?: ""
+            lastPickedUri = soundUri
         } else {
             cbFlash.isChecked = true
             cbVibration.isChecked = false
@@ -174,6 +203,7 @@ class ConfigEditorActivity : AppCompatActivity() {
 
         buildPatternSelector()
         setupToneSlider()
+        setupSoundType()
         setupRepeat()
 
         if (configId == null) supportActionBar?.title = "New alert"
@@ -233,7 +263,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     /** Everything the user can edit, to detect unsaved changes. */
     private fun currentState(): String = listOf(
         etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
-        cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(),
+        cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(), soundUri,
         repeatMinutes
     ).joinToString("|")
 
@@ -277,6 +307,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             putBoolean("${id}_use_vibration", cbVibration.isChecked)
             putBoolean("${id}_use_sound", cbSound.isChecked)
             putInt("${id}_tone_hz", sliderTone.value.toInt())
+            putString("${id}_sound_uri", soundUri)
             remove("${id}_screen_off_only") // now a global setting
             putInt("${id}_repeat_min", repeatMinutes)
             if (configId == null) {
@@ -308,6 +339,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             remove("${configId}_use_vibration")
             remove("${configId}_use_sound")
             remove("${configId}_tone_hz")
+            remove("${configId}_sound_uri")
             remove("${configId}_screen_off_only")
             remove("${configId}_repeat_min")
             apply()
@@ -355,6 +387,49 @@ class ConfigEditorActivity : AppCompatActivity() {
         // Snap to the slider's 50 Hz steps, otherwise Slider throws.
         sliderTone.value = (Math.round(v / 50f) * 50).toFloat()
         tvToneHz.text = "${sliderTone.value.toInt()} Hz"
+    }
+
+    private fun setupSoundType() {
+        soundTypeGroup.check(if (soundUri.isEmpty()) R.id.btnSoundBeep else R.id.btnSoundTone)
+        soundTypeGroup.addOnButtonCheckedListener { _, id, checked ->
+            if (!checked) return@addOnButtonCheckedListener
+            if (id == R.id.btnSoundBeep) {
+                soundUri = ""
+                updateSoundUi()
+            } else if (soundUri.isEmpty()) {
+                // Reuse the last tone picked in this session, otherwise ask for one.
+                if (lastPickedUri.isNotEmpty()) { soundUri = lastPickedUri; updateSoundUi() } else launchSoundPicker()
+            }
+        }
+        btnChooseSound.setOnClickListener { launchSoundPicker() }
+        updateSoundUi()
+    }
+
+    private fun launchSoundPicker() {
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Alert sound")
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                (soundUri.ifEmpty { lastPickedUri }).takeIf { it.isNotEmpty() }?.let { Uri.parse(it) })
+        try { pickSound.launch(intent) } catch (e: Exception) {
+            Snackbar.make(btnChooseSound, "No sound picker available on this phone", Snackbar.LENGTH_SHORT).show()
+            soundTypeGroup.check(R.id.btnSoundBeep)
+        }
+    }
+
+    private fun updateSoundUi() {
+        val tone = soundUri.isNotEmpty()
+        beepRow.visibility = if (tone) View.GONE else View.VISIBLE
+        btnChooseSound.visibility = if (tone) View.VISIBLE else View.GONE
+        tvToneNote.visibility = if (tone) View.VISIBLE else View.GONE
+        if (tone) {
+            val title = try {
+                RingtoneManager.getRingtone(this, Uri.parse(soundUri))?.getTitle(this)
+            } catch (e: Exception) { null } ?: "Sound"
+            btnChooseSound.text = title
+        }
     }
 
     private fun setupToneSlider() {
@@ -423,7 +498,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     private fun previewPattern() {
         previewAnimator?.cancel()
         val preset = selectedPattern
-        previewManager.playPattern(preset.pattern, cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt())
+        previewManager.playPattern(preset.pattern, cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(), soundUri)
 
         val view = selectedPatternRow.findViewById<PatternView>(R.id.patternView)
         previewAnimator = ValueAnimator.ofFloat(0f, 1f).apply {

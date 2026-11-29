@@ -197,8 +197,9 @@ class MainActivity : AppCompatActivity() {
                 val useSound = prefs.getBoolean("${id}_use_sound", false)
                 val toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ)
                 val repeatMinutes = prefs.getInt("${id}_repeat_min", 0)
+                val soundUri = prefs.getString("${id}_sound_uri", "") ?: ""
 
-                configs.add(FlashConfig(id, pkg, name, icon, pattern, filterText, fromFilter, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes))
+                configs.add(FlashConfig(id, pkg, name, icon, pattern, filterText, fromFilter, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes, soundUri))
             } catch (e: PackageManager.NameNotFoundException) {
                 // App uninstalled
             }
@@ -218,7 +219,7 @@ class MainActivity : AppCompatActivity() {
             Snackbar.make(findViewById(R.id.main_root), "This alert has no flash, vibration or beep turned on", Snackbar.LENGTH_SHORT).show()
             return
         }
-        testManager.playPattern(config.pattern, config.useFlash, config.useVibration, config.useSound, config.toneHz)
+        testManager.playPattern(config.pattern, config.useFlash, config.useVibration, config.useSound, config.toneHz, config.soundUri)
     }
 
     override fun onStop() {

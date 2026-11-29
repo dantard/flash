@@ -7,6 +7,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import android.content.res.ColorStateList
+import android.media.RingtoneManager
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.color.MaterialColors
@@ -71,7 +72,10 @@ class FlashConfigAdapter(
         fun chip(text: String, icon: Int) = holder.chipGroup.addView(makeChip(holder.chipGroup, text, icon))
         if (config.useFlash) chip("Flash", R.drawable.ic_flash)
         if (config.useVibration) chip("Vibrate", R.drawable.ic_vibration)
-        if (config.useSound) chip("${config.toneHz} Hz", R.drawable.ic_volume)
+        if (config.useSound) chip(
+            if (config.soundUri.isEmpty()) "Beep ${config.toneHz} Hz" else soundTitle(holder.itemView.context, config.soundUri),
+            R.drawable.ic_volume
+        )
         chip(
             if (config.startTime == "00:00" && config.endTime == "23:59") "All day"
             else "${config.startTime}–${config.endTime}",
@@ -91,6 +95,15 @@ class FlashConfigAdapter(
 
         holder.itemView.setOnClickListener { onClick(config) }
         holder.btnTest.setOnClickListener { onTest(config) }
+    }
+
+    private val soundTitles = HashMap<String, String>()
+
+    /** Display name of a notification tone (cached: the lookup reads media metadata). */
+    private fun soundTitle(context: android.content.Context, uri: String): String = soundTitles.getOrPut(uri) {
+        try {
+            RingtoneManager.getRingtone(context, android.net.Uri.parse(uri))?.getTitle(context) ?: "Sound"
+        } catch (e: Exception) { "Sound" }
     }
 
     /** Small, non-interactive tonal chip; taps fall through to the card. */

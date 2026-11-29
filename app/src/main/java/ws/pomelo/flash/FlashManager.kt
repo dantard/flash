@@ -5,6 +5,8 @@ import android.hardware.camera2.CameraManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.MediaPlayer
+import android.net.Uri
 import android.media.AudioTrack
 import android.os.Build
 import android.os.Handler
@@ -102,9 +104,10 @@ class FlashManager(private val context: Context) {
         useFlash: Boolean,
         useVibration: Boolean,
         useSound: Boolean,
-        toneHz: Int = DEFAULT_TONE_HZ
+        toneHz: Int = DEFAULT_TONE_HZ,
+        soundUri: String? = null
     ) {
-        Log.d(TAG, "playPattern: $pattern, flash=$useFlash, vib=$useVibration, sound=$useSound, tone=${toneHz}Hz")
+        Log.d(TAG, "playPattern: $pattern, flash=$useFlash, vib=$useVibration, sound=$useSound, tone=${toneHz}Hz, uri=$soundUri")
         val timings = pattern.split(",").mapNotNull { it.trim().toLongOrNull() }.filter { it > 0 }
         if (timings.isEmpty()) return
         val totalMs = timings.sum().coerceAtMost(MAX_PATTERN_MS)
@@ -129,19 +132,22 @@ class FlashManager(private val context: Context) {
                     powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FlashNotify::Lock")
                 } catch (e: Exception) { null }
                 var track: AudioTrack? = null
+                var player: MediaPlayer? = null
                 var vibrating = false
                 var savedAlarmVolume: Int? = null
 
                 try {
-                    wakeLock?.acquire(totalMs + 5000)
+                    wakeLock?.acquire(totalMs + MAX_TONE_MS + 5000)
 
                     // Prepare everything before starting, so the start is simultaneous.
-                    if (useSound) track = buildTrack(timings, totalMs, toneHz.toDouble())
+                    // Sound: a notification tone (plays once, can't follow the pattern) or the beep.
+                    if (useSound && !soundUri.isNullOrEmpty()) player = buildPlayer(soundUri)
+                    if (useSound && player == null) track = buildTrack(timings, totalMs, toneHz.toDouble())
                     torchLevel = if (isTorchDimmable)
                         (AlertState.torchStrengthPct(context) * maxTorchLevel / 100f).roundToInt().coerceIn(1, maxTorchLevel)
                     else 0
                     // Own beep volume: temporarily set the alarm stream, restored in finally.
-                    if (track != null && AlertState.isBeepVolumeCustom(context)) {
+                    if ((track != null || player != null) && AlertState.isBeepVolumeCustom(context)) {
                         try {
                             val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
                             val target = (AlertState.beepVolumePct(context) * max / 100f).roundToInt().coerceIn(1, max)
@@ -156,6 +162,7 @@ class FlashManager(private val context: Context) {
 
                     val start = SystemClock.elapsedRealtime()
                     track?.play()
+                    player?.start()
                     vibEffect?.let { vibrate(it); vibrating = true }
 
                     // Torch: switch at absolute offsets from start (no cumulative drift).
@@ -169,8 +176,9 @@ class FlashManager(private val context: Context) {
                     }
                     if (id != null) setTorch(id, false)
 
-                    // Let the audio tail finish before releasing.
-                    val remaining = start + totalMs + 50 - SystemClock.elapsedRealtime()
+                    // Let the audio finish before releasing: the pattern, or the whole tone (max 10 s).
+                    val soundMs = player?.duration?.toLong()?.coerceIn(0, MAX_TONE_MS) ?: 0L
+                    val remaining = start + maxOf(totalMs, soundMs) + 50 - SystemClock.elapsedRealtime()
                     if (remaining > 0) delay(remaining)
                 } catch (e: CancellationException) {
                     // superseded by a newer pattern
@@ -179,6 +187,10 @@ class FlashManager(private val context: Context) {
                 } finally {
                     if (id != null) setTorch(id, false)
                     track?.let {
+                        try { it.stop() } catch (e: Exception) {}
+                        it.release()
+                    }
+                    player?.let {
                         try { it.stop() } catch (e: Exception) {}
                         it.release()
                     }
@@ -238,6 +250,18 @@ class FlashManager(private val context: Context) {
         }
     }
 
+    /** A notification tone on the alarm stream (so it plays in DND). Null if it can't be loaded. */
+    private fun buildPlayer(uri: String): MediaPlayer? = try {
+        MediaPlayer().apply {
+            setAudioAttributes(alarmAudioAttributes)
+            setDataSource(context, Uri.parse(uri))
+            prepare()
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "Cannot load sound $uri, falling back to beep", e)
+        null
+    }
+
     /** One static AudioTrack holding the whole pattern: tone during ON, silence during OFF. */
     private fun buildTrack(timings: List<Long>, totalMs: Long, toneHz: Double): AudioTrack? = try {
         val numSamples = (SAMPLE_RATE * totalMs / 1000).toInt().coerceAtLeast(1)
@@ -290,5 +314,6 @@ class FlashManager(private val context: Context) {
         const val MAX_TONE_HZ = 4000
         private const val AMPLITUDE = Short.MAX_VALUE * 0.8
         private const val MAX_PATTERN_MS = 25_000L
+        private const val MAX_TONE_MS = 10_000L
     }
 }
