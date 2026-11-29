@@ -123,4 +123,23 @@
     <string name="pattern_knock_knock">Toc toc</string>
     <string name="pattern_alarm">Alarma</string>
     <string name="pattern_custom">Personalizado</string>
+    <string name="about_title">Acerca de</string>
+    <string name="about_version">Versión %1$s</string>
+    <string name="about_tagline">Parpadea, vibra o suena con las notificaciones que importan, incluso en No molestar.</string>
+    <string name="support_title">Apoya el desarrollo</string>
+    <string name="support_body">Flash Notify es gratis y sin anuncios. Si te resulta útil, puedes dejar una propina para apoyar su desarrollo.</string>
+    <string name="support_loading">Cargando…</string>
+    <string name="support_unavailable">Las propinas están disponibles cuando la app se instala desde Google Play.</string>
+    <string name="support_pending">Pago pendiente: ¡gracias! Se completará en breve.</string>
+    <string name="support_thanks">¡Gracias por tu apoyo! ❤</string>
+    <string name="tip_small">☕ Un café</string>
+    <string name="tip_medium">🍰 Un trozo de tarta</string>
+    <string name="tip_large">🍕 Una pizza</string>
+    <string name="tip_button">%1$s · %2$s</string>
+    <string name="about_website">Sitio web</string>
+    <string name="about_source">Código fuente</string>
+    <string name="about_source_sum">github.com/dantard/flash</string>
+    <string name="about_privacy">Privacidad</string>
+    <string name="about_privacy_sum">Las notificaciones se leen solo en tu teléfono. No se recopila ni se envía nada.</string>
+    <string name="about_copyright">© %1$d Kneading Cat</string>
 </resources>

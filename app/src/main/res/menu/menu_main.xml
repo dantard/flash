@@ -6,4 +6,8 @@
         android:icon="@drawable/ic_settings"
         android:title="@string/label_settings"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_about"
+        android:title="@string/about_title"
+        app:showAsAction="never" />
 </menu>

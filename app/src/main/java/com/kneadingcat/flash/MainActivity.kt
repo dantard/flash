@@ -102,9 +102,11 @@ class MainActivity : AppCompatActivity() {
         val toolbar = findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)
         toolbar.inflateMenu(R.menu.menu_main)
         toolbar.setOnMenuItemClickListener { item ->
-            if (item.itemId == R.id.action_settings) {
-                startActivity(Intent(this, SettingsActivity::class.java)); true
-            } else false
+            when (item.itemId) {
+                R.id.action_settings -> { startActivity(Intent(this, SettingsActivity::class.java)); true }
+                R.id.action_about -> { startActivity(Intent(this, AboutActivity::class.java)); true }
+                else -> false
+            }
         }
         rvConfigs.adapter = ConcatAdapter(header, adapter)
 
