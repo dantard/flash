@@ -1,6 +1,7 @@
 package ws.pomelo.flash
 
 import android.app.Activity
+import android.app.TimePickerDialog
 import android.content.Context
 import android.content.pm.PackageManager
 import android.animation.ValueAnimator
@@ -27,8 +28,6 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.slider.Slider
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.snackbar.Snackbar
-import com.google.android.material.timepicker.MaterialTimePicker
-import com.google.android.material.timepicker.TimeFormat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -416,14 +415,9 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     private fun showTimePicker(currentTime: String, onTimeSelected: (String) -> Unit) {
         val parts = currentTime.split(":")
-        val picker = MaterialTimePicker.Builder()
-            .setTimeFormat(TimeFormat.CLOCK_24H)
-            .setHour(parts[0].toInt())
-            .setMinute(parts[1].toInt())
-            .build()
-        picker.addOnPositiveButtonClickListener {
-            onTimeSelected(String.format("%02d:%02d", picker.hour, picker.minute))
-        }
-        picker.show(supportFragmentManager, "time")
+        // System picker: set the time by tapping, no typing.
+        TimePickerDialog(this, { _, h, m ->
+            onTimeSelected(String.format("%02d:%02d", h, m))
+        }, parts[0].toInt(), parts[1].toInt(), true).show()
     }
 }
