@@ -4,7 +4,11 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.animation.ValueAnimator
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
@@ -21,6 +25,7 @@ import android.widget.Toast
 import android.view.animation.LinearInterpolator
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.slider.Slider
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
@@ -53,6 +58,10 @@ class ConfigEditorActivity : AppCompatActivity() {
     private lateinit var sliderTone: Slider
     private lateinit var tvToneHz: TextView
     private lateinit var toneContainer: View
+    private lateinit var swScreenOff: CompoundButton
+    private lateinit var acRepeat: MaterialAutoCompleteTextView
+    private lateinit var btnExactAlarm: View
+    private var repeatMinutes = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -92,6 +101,9 @@ class ConfigEditorActivity : AppCompatActivity() {
         sliderTone = findViewById(R.id.sliderTone)
         tvToneHz = findViewById(R.id.tvToneHz)
         toneContainer = findViewById(R.id.toneContainer)
+        swScreenOff = findViewById(R.id.swScreenOff)
+        acRepeat = findViewById(R.id.acRepeat)
+        btnExactAlarm = findViewById(R.id.btnExactAlarm)
         
         val btnStart = findViewById<Button>(R.id.btnStartTime)
         val btnEnd = findViewById<Button>(R.id.btnEndTime)
@@ -117,6 +129,8 @@ class ConfigEditorActivity : AppCompatActivity() {
             cbVibration.isChecked = prefs.getBoolean("${configId}_use_vibration", false)
             cbSound.isChecked = prefs.getBoolean("${configId}_use_sound", false)
             setToneHz(prefs.getInt("${configId}_tone_hz", FlashManager.DEFAULT_TONE_HZ))
+            swScreenOff.isChecked = prefs.getBoolean("${configId}_screen_off_only", false)
+            repeatMinutes = prefs.getInt("${configId}_repeat_min", 0)
         } else {
             cbFlash.isChecked = true
             cbVibration.isChecked = false
@@ -125,6 +139,7 @@ class ConfigEditorActivity : AppCompatActivity() {
 
         buildPatternSelector()
         setupToneSlider()
+        setupRepeat()
 
         if (configId == null) supportActionBar?.title = "New alert"
         btnStart.text = "From $startTime"
@@ -191,6 +206,8 @@ class ConfigEditorActivity : AppCompatActivity() {
             putBoolean("${id}_use_vibration", cbVibration.isChecked)
             putBoolean("${id}_use_sound", cbSound.isChecked)
             putInt("${id}_tone_hz", sliderTone.value.toInt())
+            putBoolean("${id}_screen_off_only", swScreenOff.isChecked)
+            putInt("${id}_repeat_min", repeatMinutes)
             if (configId == null) {
                 putBoolean("${id}_enabled", true)
             }
@@ -219,10 +236,46 @@ class ConfigEditorActivity : AppCompatActivity() {
             remove("${configId}_use_vibration")
             remove("${configId}_use_sound")
             remove("${configId}_tone_hz")
+            remove("${configId}_screen_off_only")
+            remove("${configId}_repeat_min")
             apply()
         }
         setResult(Activity.RESULT_OK)
         finish()
+    }
+
+    private fun repeatLabel(minutes: Int) = when (minutes) {
+        0 -> "Off"
+        1 -> "Every minute"
+        else -> "Every $minutes minutes"
+    }
+
+    private fun setupRepeat() {
+        val options = FlashNotificationService.REPEAT_OPTIONS
+        if (repeatMinutes !in options) repeatMinutes = 0
+        acRepeat.setSimpleItems(options.map { repeatLabel(it) }.toTypedArray())
+        acRepeat.setText(repeatLabel(repeatMinutes), false)
+        acRepeat.setOnItemClickListener { _, _, position, _ ->
+            repeatMinutes = options[position]
+            updateExactAlarmHint()
+        }
+        btnExactAlarm.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
+            }
+        }
+        updateExactAlarmHint()
+    }
+
+    /** Without exact-alarm access repeats still happen, but Android may delay them by minutes. */
+    private fun updateExactAlarmHint() {
+        btnExactAlarm.visibility =
+            if (repeatMinutes > 0 && !FlashNotificationService.canScheduleExactAlarms(this)) View.VISIBLE else View.GONE
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::btnExactAlarm.isInitialized) updateExactAlarmHint()
     }
 
     private fun setToneHz(hz: Int) {

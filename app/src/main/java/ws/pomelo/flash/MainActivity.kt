@@ -199,8 +199,10 @@ class MainActivity : AppCompatActivity() {
                 val useVibration = prefs.getBoolean("${id}_use_vibration", false)
                 val useSound = prefs.getBoolean("${id}_use_sound", false)
                 val toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ)
+                val repeatMinutes = prefs.getInt("${id}_repeat_min", 0)
+                val screenOffOnly = prefs.getBoolean("${id}_screen_off_only", false)
 
-                configs.add(FlashConfig(id, pkg, name, icon, pattern, filterText, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz))
+                configs.add(FlashConfig(id, pkg, name, icon, pattern, filterText, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes, screenOffOnly))
             } catch (e: PackageManager.NameNotFoundException) {
                 // App uninstalled
             }

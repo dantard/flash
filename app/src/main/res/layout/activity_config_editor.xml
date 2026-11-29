@@ -260,6 +260,49 @@
                     android:layout_weight="1"
                     app:icon="@drawable/ic_schedule" />
             </LinearLayout>
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/swScreenOff"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="8dp"
+                android:drawableStart="@drawable/ic_screen_off"
+                android:drawablePadding="16dp"
+                android:drawableTint="?attr/colorOnSurfaceVariant"
+                android:text="Only when the screen is off"
+                android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+            <!-- Repeat -->
+            <TextView
+                style="@style/SectionLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Repeat until seen" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilRepeat"
+                style="?attr/textInputOutlinedExposedDropdownMenuStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Repeat"
+                app:helperText="Stops when the notification is dismissed, you unlock the phone, or after 10 repeats"
+                app:startIconDrawable="@drawable/ic_repeat">
+
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                    android:id="@+id/acRepeat"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="none" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <Button
+                android:id="@+id/btnExactAlarm"
+                style="?attr/materialButtonTonalStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Allow exact alarms for on-time repeats"
+                android:visibility="gone" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

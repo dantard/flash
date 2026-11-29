@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- On-time "repeat until seen" alerts while the phone sleeps (user-granted on Android 13+). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Not required: vibration and beep still work on devices without a flash. -->
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
@@ -33,6 +35,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".RepeatAlarmReceiver"
+            android:exported="false" />
 
         <service android:name=".FlashNotificationService"
             android:label="Flash Notification Listener"

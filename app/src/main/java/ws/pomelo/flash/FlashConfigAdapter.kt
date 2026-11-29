@@ -28,6 +28,7 @@ class FlashConfigAdapter(
         val ivSound: View = view.findViewById(R.id.ivSound)
         val tvTone: TextView = view.findViewById(R.id.tvTone)
         val tvInterval: TextView = view.findViewById(R.id.tvInterval)
+        val tvConditions: TextView = view.findViewById(R.id.tvConditions)
         val switchEnabled: MaterialSwitch = view.findViewById(R.id.switchEnabled)
     }
 
@@ -59,6 +60,13 @@ class FlashConfigAdapter(
 
         holder.tvInterval.text = if (config.startTime == "00:00" && config.endTime == "23:59") "All day"
             else "${config.startTime} – ${config.endTime}"
+
+        val conditions = buildList {
+            if (config.repeatMinutes > 0) add(if (config.repeatMinutes == 1) "Repeats every minute" else "Repeats every ${config.repeatMinutes} min")
+            if (config.screenOffOnly) add("Screen off only")
+        }
+        holder.tvConditions.text = conditions.joinToString(" · ")
+        holder.tvConditions.visibility = if (conditions.isEmpty()) View.GONE else View.VISIBLE
 
         setDimmed(holder, !config.isEnabled)
 

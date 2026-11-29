@@ -16,5 +16,7 @@ data class FlashConfig(
     var useFlash: Boolean = true,
     var useVibration: Boolean = false,
     var useSound: Boolean = false,
-    var toneHz: Int = FlashManager.DEFAULT_TONE_HZ
+    var toneHz: Int = FlashManager.DEFAULT_TONE_HZ,
+    var repeatMinutes: Int = 0,
+    var screenOffOnly: Boolean = false
 )

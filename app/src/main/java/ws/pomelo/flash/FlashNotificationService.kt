@@ -1,29 +1,65 @@
 package ws.pomelo.flash
 
+import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.Notification
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
-import android.util.Log
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Log
+import androidx.core.content.ContextCompat
 import java.util.*
 
 class FlashNotificationService : NotificationListenerService() {
     private lateinit var flashManager: FlashManager
+    private lateinit var alarmManager: AlarmManager
+    private lateinit var powerManager: PowerManager
+    private lateinit var keyguardManager: KeyguardManager
 
     /** Last content seen per notification key, to ignore re-posts/updates of the same message. */
     private val seenContent = HashMap<String, String>()
     /** Last time each package triggered an alert, to collapse bursts (e.g. message + summary). */
     private val lastAlertAt = HashMap<String, Long>()
+    /** Pending "repeat until seen" alerts, by notification key. */
+    private val repeats = HashMap<String, Repeat>()
+
+    private class Repeat(val config: FlashConfigData, var count: Int = 0)
+
+    /** Unlocking the phone counts as having seen the notifications: stop all repeats. */
+    private val userPresentReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (repeats.isNotEmpty()) Log.d(TAG, "User present: cancelling ${repeats.size} repeat(s)")
+            cancelAllRepeats()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         flashManager = FlashManager(this)
+        alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        ContextCompat.registerReceiver(
+            this, userPresentReceiver, IntentFilter(Intent.ACTION_USER_PRESENT),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
     }
 
     override fun onDestroy() {
+        cancelAllRepeats()
+        try { unregisterReceiver(userPresentReceiver) } catch (e: Exception) {}
         flashManager.release()
+        if (instance === this) instance = null
         super.onDestroy()
     }
 
@@ -36,6 +72,7 @@ class FlashNotificationService : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         seenContent.remove(sbn.key)
+        cancelRepeat(sbn.key)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -50,7 +87,7 @@ class FlashNotificationService : NotificationListenerService() {
         val configIds = prefs.getStringSet("config_ids", emptySet()) ?: emptySet()
 
         // Get notification content for filtering
-        val extras = sbn.notification.extras
+        val extras = n.extras
         // Titles are often styled (SpannableString), so read them as CharSequence, not String.
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
@@ -69,45 +106,95 @@ class FlashNotificationService : NotificationListenerService() {
         if (seenContent.size > 500) seenContent.clear()
         seenContent[sbn.key] = contentKey
 
-        val packageConfigs = mutableListOf<FlashConfigData>()
-
-        for (id in configIds) {
-            val configPackage = prefs.getString("${id}_package", "")
-            if (configPackage == pkg && prefs.getBoolean("${id}_enabled", true)) {
-                packageConfigs.add(FlashConfigData(
-                    id = id,
-                    filter = prefs.getString("${id}_filter", "")?.lowercase() ?: "",
-                    pattern = prefs.getString("${id}_pattern", "200,200") ?: "200,200",
-                    start = prefs.getString("${id}_start_time", "00:00") ?: "00:00",
-                    end = prefs.getString("${id}_end_time", "23:59") ?: "23:59",
-                    useFlash = prefs.getBoolean("${id}_use_flash", true),
-                    useVibration = prefs.getBoolean("${id}_use_vibration", false),
-                    useSound = prefs.getBoolean("${id}_use_sound", false),
-                    toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ)
-                ))
-            }
-        }
-
+        val packageConfigs = configIds
+            .filter { prefs.getString("${it}_package", "") == pkg && prefs.getBoolean("${it}_enabled", true) }
+            .map { FlashConfigData.load(prefs, it) }
         if (packageConfigs.isEmpty()) return
 
         // 1. Try to find a specific filter match
         // 2. Fallback to the "empty" filter (Any) if no specific match found
-        val matchedConfig = packageConfigs.filter { it.filter.isNotEmpty() }
+        val config = packageConfigs.filter { it.filter.isNotEmpty() }
             .find { fullContent.contains(it.filter) }
             ?: packageConfigs.find { it.filter.isEmpty() }
+            ?: return
 
-        matchedConfig?.let {
-            if (isCurrentTimeInRange(it.start, it.end)) {
-                val now = SystemClock.elapsedRealtime()
-                if (now - (lastAlertAt[pkg] ?: 0L) < DEBOUNCE_MS) {
-                    Log.d(TAG, "Debounced alert for $pkg")
-                    return
-                }
-                lastAlertAt[pkg] = now
-                flashManager.playPattern(it.pattern, it.useFlash, it.useVibration, it.useSound, it.toneHz)
-            }
+        if (!isCurrentTimeInRange(config.start, config.end)) return
+        if (config.screenOffOnly && powerManager.isInteractive) {
+            Log.d(TAG, "Screen is on: skipping alert for $pkg")
+            return
+        }
+
+        val now = SystemClock.elapsedRealtime()
+        if (now - (lastAlertAt[pkg] ?: 0L) < DEBOUNCE_MS) {
+            Log.d(TAG, "Debounced alert for $pkg")
+            return
+        }
+        lastAlertAt[pkg] = now
+        play(config)
+
+        if (config.repeatMinutes > 0) {
+            repeats[sbn.key] = Repeat(config)
+            scheduleRepeat(sbn.key, config.repeatMinutes)
         }
     }
+
+    private fun play(c: FlashConfigData) {
+        flashManager.playPattern(c.pattern, c.useFlash, c.useVibration, c.useSound, c.toneHz)
+    }
+
+    // ---- Repeat until seen ------------------------------------------------------------------
+
+    /** Called by [RepeatAlarmReceiver]. */
+    fun onRepeatAlarm(key: String) {
+        val repeat = repeats[key] ?: return
+        val c = repeat.config
+
+        // Stop if the notification is gone (missed removal callback) or the user is using the phone.
+        val stillActive = try { activeNotifications?.any { it.key == key } ?: false } catch (e: Exception) { true }
+        val inUse = powerManager.isInteractive && !keyguardManager.isKeyguardLocked
+        if (!stillActive || inUse || !isCurrentTimeInRange(c.start, c.end)) {
+            Log.d(TAG, "Repeat stopped for $key (active=$stillActive, inUse=$inUse)")
+            cancelRepeat(key)
+            return
+        }
+
+        // Screen on but locked (e.g. lit by another notification): skip this round if required.
+        if (!(c.screenOffOnly && powerManager.isInteractive)) play(c)
+
+        repeat.count++
+        if (repeat.count < MAX_REPEATS) scheduleRepeat(key, c.repeatMinutes)
+        else repeats.remove(key)
+    }
+
+    private fun repeatIntent(key: String): PendingIntent {
+        val intent = Intent(this, RepeatAlarmReceiver::class.java)
+            .setData(Uri.parse("flashrepeat://alert/" + Uri.encode(key))) // unique per key
+            .putExtra(RepeatAlarmReceiver.EXTRA_KEY, key)
+        return PendingIntent.getBroadcast(
+            this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+    }
+
+    private fun scheduleRepeat(key: String, minutes: Int) {
+        val at = SystemClock.elapsedRealtime() + minutes * 60_000L
+        val pi = repeatIntent(key)
+        // Exact alarms fire on time even in Doze; without permission fall back to inexact ones.
+        if (canScheduleExactAlarms(this)) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
+        }
+    }
+
+    private fun cancelRepeat(key: String) {
+        if (repeats.remove(key) != null) alarmManager.cancel(repeatIntent(key))
+    }
+
+    private fun cancelAllRepeats() {
+        repeats.keys.toList().forEach { cancelRepeat(it) }
+    }
+
+    // ---- Helpers ----------------------------------------------------------------------------
 
     private fun isCurrentTimeInRange(start: String, end: String): Boolean {
         val now = Calendar.getInstance()
@@ -138,11 +225,52 @@ class FlashNotificationService : NotificationListenerService() {
         val useFlash: Boolean,
         val useVibration: Boolean,
         val useSound: Boolean,
-        val toneHz: Int
-    )
+        val toneHz: Int,
+        val repeatMinutes: Int,
+        val screenOffOnly: Boolean
+    ) {
+        companion object {
+            fun load(prefs: android.content.SharedPreferences, id: String) = FlashConfigData(
+                id = id,
+                filter = prefs.getString("${id}_filter", "")?.lowercase() ?: "",
+                pattern = prefs.getString("${id}_pattern", "200,200") ?: "200,200",
+                start = prefs.getString("${id}_start_time", "00:00") ?: "00:00",
+                end = prefs.getString("${id}_end_time", "23:59") ?: "23:59",
+                useFlash = prefs.getBoolean("${id}_use_flash", true),
+                useVibration = prefs.getBoolean("${id}_use_vibration", false),
+                useSound = prefs.getBoolean("${id}_use_sound", false),
+                toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ),
+                repeatMinutes = prefs.getInt("${id}_repeat_min", 0),
+                screenOffOnly = prefs.getBoolean("${id}_screen_off_only", false)
+            )
+        }
+    }
 
     companion object {
         private const val TAG = "FlashNotification"
         private const val DEBOUNCE_MS = 3000L
+        const val MAX_REPEATS = 10
+
+        /** Repeat interval choices in minutes (0 = off). */
+        val REPEAT_OPTIONS = listOf(0, 1, 2, 5, 10, 15)
+
+        @Volatile var instance: FlashNotificationService? = null
+            private set
+
+        fun canScheduleExactAlarms(context: Context): Boolean =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
+    }
+}
+
+/** Fires a pending "repeat until seen" alert. */
+class RepeatAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val key = intent.getStringExtra(EXTRA_KEY) ?: return
+        FlashNotificationService.instance?.onRepeatAlarm(key)
+    }
+
+    companion object {
+        const val EXTRA_KEY = "key"
     }
 }
