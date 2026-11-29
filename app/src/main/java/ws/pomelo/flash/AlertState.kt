@@ -10,6 +10,18 @@ object AlertState {
     private const val KEY_PAUSED = "paused"
     private const val KEY_SCREEN_OFF_ONLY = "screen_off_only"
 
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Torch brightness, 10..100 % of the maximum level (Android 13+ with a dimmable flash). */
+    fun torchStrengthPct(context: Context): Int = prefs(context).getInt("torch_strength_pct", 100)
+    fun setTorchStrengthPct(context: Context, v: Int) = prefs(context).edit().putInt("torch_strength_pct", v).apply()
+
+    /** When on, the beep plays at [beepVolumePct] of the alarm stream's range, whatever the alarm volume. */
+    fun isBeepVolumeCustom(context: Context): Boolean = prefs(context).getBoolean("beep_volume_custom", false)
+    fun setBeepVolumeCustom(context: Context, v: Boolean) = prefs(context).edit().putBoolean("beep_volume_custom", v).apply()
+    fun beepVolumePct(context: Context): Int = prefs(context).getInt("beep_volume_pct", 80)
+    fun setBeepVolumePct(context: Context, v: Int) = prefs(context).edit().putInt("beep_volume_pct", v).apply()
+
     /** Alert only when the phone isn't being used (applies to every app). */
     fun isScreenOffOnly(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SCREEN_OFF_ONLY, false)

@@ -4,6 +4,7 @@ import android.content.Context
 import android.hardware.camera2.CameraManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
 import android.os.Handler
@@ -17,6 +18,7 @@ import android.os.VibratorManager
 import android.util.Log
 import kotlinx.coroutines.*
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -40,6 +42,20 @@ class FlashManager(private val context: Context) {
     } else {
         context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     }
+
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+    /** Max torch strength level (Android 13+); 1 means the flash can't be dimmed. */
+    val maxTorchLevel: Int by lazy {
+        val id = cameraId
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || id == null) 1
+        else try {
+            cameraManager.getCameraCharacteristics(id)
+                .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
+        } catch (e: Exception) { 1 }
+    }
+    val isTorchDimmable: Boolean get() = maxTorchLevel > 1
+    @Volatile private var torchLevel = 0 // level for the current run; 0 = default
 
     private val alarmAudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -114,12 +130,28 @@ class FlashManager(private val context: Context) {
                 } catch (e: Exception) { null }
                 var track: AudioTrack? = null
                 var vibrating = false
+                var savedAlarmVolume: Int? = null
 
                 try {
                     wakeLock?.acquire(totalMs + 5000)
 
                     // Prepare everything before starting, so the start is simultaneous.
                     if (useSound) track = buildTrack(timings, totalMs, toneHz.toDouble())
+                    torchLevel = if (isTorchDimmable)
+                        (AlertState.torchStrengthPct(context) * maxTorchLevel / 100f).roundToInt().coerceIn(1, maxTorchLevel)
+                    else 0
+                    // Own beep volume: temporarily set the alarm stream, restored in finally.
+                    if (track != null && AlertState.isBeepVolumeCustom(context)) {
+                        try {
+                            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                            val target = (AlertState.beepVolumePct(context) * max / 100f).roundToInt().coerceIn(1, max)
+                            savedAlarmVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
+                            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, target, 0)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Cannot set beep volume", e)
+                            savedAlarmVolume = null
+                        }
+                    }
                     val vibEffect = if (useVibration) buildVibration(timings) else null
 
                     val start = SystemClock.elapsedRealtime()
@@ -150,6 +182,9 @@ class FlashManager(private val context: Context) {
                         try { it.stop() } catch (e: Exception) {}
                         it.release()
                     }
+                    savedAlarmVolume?.let {
+                        try { audioManager.setStreamVolume(AudioManager.STREAM_ALARM, it, 0) } catch (e: Exception) {}
+                    }
                     if (vibrating) try { vibrator.cancel() } catch (e: Exception) {}
                     if (wakeLock?.isHeld == true) {
                         try { wakeLock.release() } catch (e: Exception) {}
@@ -174,7 +209,14 @@ class FlashManager(private val context: Context) {
 
     private fun setTorch(id: String, on: Boolean) {
         lastOwnTorchChange = SystemClock.elapsedRealtime()
-        try { cameraManager.setTorchMode(id, on) } catch (e: Exception) {
+        try {
+            val level = torchLevel
+            if (on && level > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                cameraManager.turnOnTorchWithStrengthLevel(id, level)
+            } else {
+                cameraManager.setTorchMode(id, on)
+            }
+        } catch (e: Exception) {
             Log.e(TAG, "Torch error", e)
         }
     }

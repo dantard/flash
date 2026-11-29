@@ -54,6 +54,93 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
+                android:text="Flash &amp; sound" />
+
+            <com.google.android.material.card.MaterialCardView
+                style="?attr/materialCardViewFilledStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardCornerRadius="24dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingBottom="8dp">
+
+                    <include android:id="@+id/rowTorch" layout="@layout/item_setting_row" />
+
+                    <LinearLayout
+                        android:id="@+id/torchSliderRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="56dp"
+                        android:paddingEnd="20dp">
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderTorch"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:contentDescription="Torch brightness"
+                            android:stepSize="10"
+                            android:value="100"
+                            android:valueFrom="10"
+                            android:valueTo="100"
+                            app:labelBehavior="gone"
+                            app:tickVisible="false" />
+
+                        <TextView
+                            android:id="@+id/tvTorchPct"
+                            android:layout_width="48dp"
+                            android:layout_height="wrap_content"
+                            android:gravity="end"
+                            android:textAppearance="?attr/textAppearanceLabelLarge"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+
+                    <include android:id="@+id/rowBeepVolume" layout="@layout/item_setting_row" />
+
+                    <LinearLayout
+                        android:id="@+id/beepSliderRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="56dp"
+                        android:paddingEnd="20dp">
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderBeep"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:contentDescription="Beep volume"
+                            android:stepSize="5"
+                            android:value="80"
+                            android:valueFrom="5"
+                            android:valueTo="100"
+                            app:labelBehavior="gone"
+                            app:tickVisible="false" />
+
+                        <TextView
+                            android:id="@+id/tvBeepPct"
+                            android:layout_width="48dp"
+                            android:layout_height="wrap_content"
+                            android:gravity="end"
+                            android:textAppearance="?attr/textAppearanceLabelLarge"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                style="@style/SectionLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
                 android:text="Permissions" />
 
             <com.google.android.material.card.MaterialCardView

@@ -15,6 +15,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.Slider
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -22,6 +23,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var rowNotif: View
     private lateinit var rowBattery: View
     private lateinit var rowExact: View
+    private val previewManager by lazy { FlashManager(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -55,6 +57,8 @@ class SettingsActivity : AppCompatActivity() {
         sw.setOnCheckedChangeListener { _, checked -> AlertState.setScreenOffOnly(this, checked) }
         rowScreenOff.setOnClickListener { sw.toggle() }
 
+        setupFlashAndSound()
+
         rowNotif.setOnClickListener { open(Permissions.notificationAccessIntent()) }
         rowBattery.setOnClickListener {
             open(Permissions.batteryIntent(this), Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
@@ -74,6 +78,70 @@ class SettingsActivity : AppCompatActivity() {
         setPermissionRow(rowExact, R.drawable.ic_repeat, "Exact alarms",
             Permissions.canScheduleExactAlarms(this),
             "Repeats arrive on time", "Repeats may arrive minutes late")
+    }
+
+    private fun setupFlashAndSound() {
+        // Torch brightness
+        val rowTorch = findViewById<View>(R.id.rowTorch)
+        val torchRow = findViewById<View>(R.id.torchSliderRow)
+        val sliderTorch = findViewById<Slider>(R.id.sliderTorch)
+        val tvTorch = findViewById<TextView>(R.id.tvTorchPct)
+        val dimmable = previewManager.isTorchDimmable
+        setRow(rowTorch, R.drawable.ic_flash, "Torch brightness",
+            if (dimmable) "Lower it for a softer flash at night"
+            else "This phone's flash can't be dimmed")
+        torchRow.visibility = if (dimmable) View.VISIBLE else View.GONE
+        sliderTorch.value = snap(AlertState.torchStrengthPct(this), 10, 10f, 100f)
+        tvTorch.text = "${sliderTorch.value.toInt()}%"
+        sliderTorch.addOnChangeListener { _, v, _ -> tvTorch.text = "${v.toInt()}%" }
+        sliderTorch.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {}
+            override fun onStopTrackingTouch(slider: Slider) {
+                AlertState.setTorchStrengthPct(this@SettingsActivity, slider.value.toInt())
+                previewManager.playPattern("500", true, false, false)
+            }
+        })
+
+        // Beep volume
+        val rowBeep = findViewById<View>(R.id.rowBeepVolume)
+        val beepRow = findViewById<View>(R.id.beepSliderRow)
+        val sliderBeep = findViewById<Slider>(R.id.sliderBeep)
+        val tvBeep = findViewById<TextView>(R.id.tvBeepPct)
+        setRow(rowBeep, R.drawable.ic_volume, "Own beep volume",
+            "Use this volume instead of the alarm volume")
+        val sw = rowBeep.findViewById<MaterialSwitch>(R.id.rowSwitch)
+        sw.visibility = View.VISIBLE
+        sw.isChecked = AlertState.isBeepVolumeCustom(this)
+        beepRow.visibility = if (sw.isChecked) View.VISIBLE else View.GONE
+        sw.setOnCheckedChangeListener { _, checked ->
+            AlertState.setBeepVolumeCustom(this, checked)
+            beepRow.visibility = if (checked) View.VISIBLE else View.GONE
+        }
+        rowBeep.setOnClickListener { sw.toggle() }
+        sliderBeep.value = snap(AlertState.beepVolumePct(this), 5, 5f, 100f)
+        tvBeep.text = "${sliderBeep.value.toInt()}%"
+        sliderBeep.addOnChangeListener { _, v, _ -> tvBeep.text = "${v.toInt()}%" }
+        sliderBeep.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {}
+            override fun onStopTrackingTouch(slider: Slider) {
+                AlertState.setBeepVolumePct(this@SettingsActivity, slider.value.toInt())
+                previewManager.playPattern("300", false, false, true)
+            }
+        })
+    }
+
+    /** Slider values must sit on a step, or Slider throws. */
+    private fun snap(v: Int, step: Int, min: Float, max: Float): Float =
+        (Math.round(v / step.toFloat()) * step).toFloat().coerceIn(min, max)
+
+    override fun onStop() {
+        super.onStop()
+        previewManager.stop()
+    }
+
+    override fun onDestroy() {
+        previewManager.release()
+        super.onDestroy()
     }
 
     private fun setRow(row: View, icon: Int, title: String, summary: String) {
