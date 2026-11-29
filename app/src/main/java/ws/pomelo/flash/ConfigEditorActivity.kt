@@ -52,6 +52,8 @@ class ConfigEditorActivity : AppCompatActivity() {
     private var accentColor = 0
     private lateinit var btnPreview: View
     private var selectedPattern: PatternPreset = PatternPresets.all[0]
+    /** Choices in the pattern popup: the presets, plus this config's own pattern if it isn't one. */
+    private var patternChoices: List<PatternPreset> = PatternPresets.all
     private lateinit var previewManager: FlashManager
     private var previewAnimator: ValueAnimator? = null
     private lateinit var cbFlash: CompoundButton
@@ -128,8 +130,17 @@ class ConfigEditorActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
         if (configId != null) {
             etFilter.setText(prefs.getString("${configId}_filter", ""))
-            selectedPattern = PatternPresets.findByPattern(prefs.getString("${configId}_pattern", null))
-                ?: PatternPresets.all[0]
+            val stored = prefs.getString("${configId}_pattern", null)
+            val preset = PatternPresets.findByPattern(stored)
+            val timings = PatternPresets.parse(stored)
+            selectedPattern = when {
+                preset != null -> preset
+                timings.isNotEmpty() -> PatternPreset("Custom", timings).also {
+                    // Keep an older hand-typed pattern selectable instead of overwriting it.
+                    patternChoices = listOf(it) + PatternPresets.all
+                }
+                else -> PatternPresets.all[0]
+            }
             startTime = prefs.getString("${configId}_start_time", "00:00") ?: "00:00"
             endTime = prefs.getString("${configId}_end_time", "23:59") ?: "23:59"
             cbFlash.isChecked = prefs.getBoolean("${configId}_use_flash", true)
@@ -346,7 +357,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     }
 
     private fun showPatternPopup() {
-        val presets = PatternPresets.all
+        val presets = patternChoices
         val density = resources.displayMetrics.density
         val popup = ListPopupWindow(this)
         popup.anchorView = patternSelector

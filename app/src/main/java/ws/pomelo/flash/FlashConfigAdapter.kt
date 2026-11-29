@@ -15,7 +15,8 @@ import com.google.android.material.materialswitch.MaterialSwitch
 class FlashConfigAdapter(
     private var configs: List<FlashConfig>,
     private val onToggle: (FlashConfig, Boolean) -> Unit,
-    private val onClick: (FlashConfig) -> Unit
+    private val onClick: (FlashConfig) -> Unit,
+    private val onTest: (FlashConfig) -> Unit
 ) : RecyclerView.Adapter<FlashConfigAdapter.ViewHolder>() {
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -28,6 +29,7 @@ class FlashConfigAdapter(
         val patternView: PatternView = view.findViewById(R.id.patternView)
         val chipGroup: ChipGroup = view.findViewById(R.id.chipGroup)
         val switchEnabled: MaterialSwitch = view.findViewById(R.id.switchEnabled)
+        val btnTest: View = view.findViewById(R.id.btnTest)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -40,8 +42,9 @@ class FlashConfigAdapter(
         val config = configs[position]
         holder.ivIcon.setImageDrawable(config.icon)
         holder.tvName.text = config.appName
-        holder.tvFilter.text = if (config.filterText.isEmpty()) "All messages"
-            else "Containing “${config.filterText}”"
+        val words = config.filterText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        holder.tvFilter.text = if (words.isEmpty()) "All messages"
+            else "Containing " + words.joinToString(" or ") { "“$it”" }
 
         holder.tvPattern.text = PatternPresets.nameFor(config.pattern)
         val timings = PatternPresets.parse(config.pattern)
@@ -74,6 +77,7 @@ class FlashConfigAdapter(
         }
 
         holder.itemView.setOnClickListener { onClick(config) }
+        holder.btnTest.setOnClickListener { onTest(config) }
     }
 
     /** Small, non-interactive tonal chip; taps fall through to the card. */

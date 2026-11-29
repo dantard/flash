@@ -27,7 +27,7 @@ class FlashNotificationService : NotificationListenerService() {
 
     /** Tells new messages apart from re-posts of ones already seen. */
     private val messageTracker = NewMessageTracker()
-    /** Last time each package triggered an alert, to collapse bursts (e.g. message + summary). */
+    /** Last time each config triggered an alert, to collapse bursts. */
     private val lastAlertAt = HashMap<String, Long>()
     /** Pending "repeat until seen" alerts, by notification key. */
     private val repeats = HashMap<String, Repeat>()
@@ -123,19 +123,15 @@ class FlashNotificationService : NotificationListenerService() {
         val newText = messageTracker.newContent(sbn.key, messages, fallback, "$title|$fallback|${n.`when`}")
             ?: return // re-post / update without a new message
         // Match filters against the new message(s) only (plus the sender/chat title).
-        val fullContent = "$title $newText".lowercase()
+        val fullContent = "$title $newText"
 
         val packageConfigs = configIds
             .filter { prefs.getString("${it}_package", "") == pkg && prefs.getBoolean("${it}_enabled", true) }
             .map { FlashConfigData.load(prefs, it) }
         if (packageConfigs.isEmpty()) return
 
-        // 1. Try to find a specific filter match
-        // 2. Fallback to the "empty" filter (Any) if no specific match found
-        val config = packageConfigs.filter { it.filter.isNotEmpty() }
-            .find { fullContent.contains(it.filter) }
-            ?: packageConfigs.find { it.filter.isEmpty() }
-            ?: return
+        // Most specific match wins; a config with no filter is the fallback.
+        val config = FilterMatcher.best(packageConfigs, fullContent) { it.filter } ?: return
 
         if (!isCurrentTimeInRange(config.start, config.end)) return
         if (AlertState.isScreenOffOnly(this) && isScreenInUse()) {
@@ -144,11 +140,12 @@ class FlashNotificationService : NotificationListenerService() {
         }
 
         val now = SystemClock.elapsedRealtime()
-        if (now - (lastAlertAt[pkg] ?: 0L) < DEBOUNCE_MS) {
-            Log.d(TAG, "Debounced alert for $pkg")
+        // Per config, so an "xxx" right after an "hhh" in the same app still alerts.
+        if (now - (lastAlertAt[config.id] ?: 0L) < DEBOUNCE_MS) {
+            Log.d(TAG, "Debounced alert for ${config.id}")
             return
         }
-        lastAlertAt[pkg] = now
+        lastAlertAt[config.id] = now
         play(config)
 
         if (config.repeatMinutes > 0) {
@@ -257,7 +254,7 @@ class FlashNotificationService : NotificationListenerService() {
         companion object {
             fun load(prefs: android.content.SharedPreferences, id: String) = FlashConfigData(
                 id = id,
-                filter = prefs.getString("${id}_filter", "")?.lowercase() ?: "",
+                filter = prefs.getString("${id}_filter", "") ?: "",
                 pattern = prefs.getString("${id}_pattern", "200,200") ?: "200,200",
                 start = prefs.getString("${id}_start_time", "00:00") ?: "00:00",
                 end = prefs.getString("${id}_end_time", "23:59") ?: "23:59",

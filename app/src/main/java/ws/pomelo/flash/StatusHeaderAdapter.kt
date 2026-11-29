@@ -68,7 +68,7 @@ class StatusHeaderAdapter(
 
         h.title.text = if (paused) "Alerts paused" else "Alerts on"
         h.subtitle.text = when {
-            paused -> "Nothing will flash, vibrate or beep"
+            paused -> "Tap to resume"
             appCount == 0 -> "Add an app to get started"
             activeCount == 1 -> "Watching 1 app"
             else -> "Watching $activeCount of $appCount apps"

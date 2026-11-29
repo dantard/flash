@@ -89,7 +89,7 @@
                 android:layout_marginTop="24dp"
                 android:hint="Only messages containing"
                 app:endIconMode="clear_text"
-                app:helperText="Leave empty to alert on every message"
+                app:helperText="Separate several words with commas. Leave empty for every message"
                 app:startIconDrawable="@drawable/ic_search">
 
                 <com.google.android.material.textfield.TextInputEditText

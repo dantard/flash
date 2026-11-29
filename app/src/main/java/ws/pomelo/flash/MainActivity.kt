@@ -25,6 +25,7 @@ import androidx.recyclerview.widget.RecyclerView
 import android.view.View
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 
 class MainActivity : AppCompatActivity() {
@@ -32,6 +33,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: FlashConfigAdapter
     private val configs = mutableListOf<FlashConfig>()
     private lateinit var header: StatusHeaderAdapter
+    private val testManager by lazy { FlashManager(this) }
 
     private var promptShownThisSession = false
 
@@ -91,7 +93,7 @@ class MainActivity : AppCompatActivity() {
             refreshHeader()
         }, { config ->
             openConfigEditor(config.packageName, config.id)
-        })
+        }, { config -> testAlert(config) })
         header = StatusHeaderAdapter { enabled ->
             AlertState.setPaused(this, !enabled)
             refreshHeader()
@@ -207,6 +209,25 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshHeader() {
         header.update(AlertState.isPaused(this), AlertState.isScreenOffOnly(this), configs.size, configs.count { it.isEnabled })
+    }
+
+    /** Plays the config's full alert now (flash, vibration, beep), ignoring pause and filters. */
+    private fun testAlert(config: FlashConfig) {
+        if (!config.useFlash && !config.useVibration && !config.useSound) {
+            Snackbar.make(findViewById(R.id.main_root), "This alert has no flash, vibration or beep turned on", Snackbar.LENGTH_SHORT).show()
+            return
+        }
+        testManager.playPattern(config.pattern, config.useFlash, config.useVibration, config.useSound, config.toneHz)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        testManager.stop()
+    }
+
+    override fun onDestroy() {
+        testManager.release()
+        super.onDestroy()
     }
 
     private fun saveEnabledState(configId: String, isEnabled: Boolean) {
