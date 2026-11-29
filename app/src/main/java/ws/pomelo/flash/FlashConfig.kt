@@ -20,4 +20,7 @@ data class FlashConfig(
     var toneHz: Int = FlashManager.DEFAULT_TONE_HZ,
     var repeatMinutes: Int = 0,
     var soundUri: String = ""
-)
+) {
+    /** The pattern drives flash, vibration and the beep; a tone alone plays once and ignores it. */
+    val usesPattern: Boolean get() = useFlash || useVibration || (useSound && soundUri.isEmpty())
+}

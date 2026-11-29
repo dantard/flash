@@ -32,6 +32,7 @@ class FlashConfigAdapter(
         val filtersBlock: View = view.findViewById(R.id.filtersBlock)
         val tvPattern: TextView = view.findViewById(R.id.tvPattern)
         val patternView: PatternView = view.findViewById(R.id.patternView)
+        val patternRow: View = view.findViewById(R.id.patternRow)
         val chipGroup: ChipGroup = view.findViewById(R.id.chipGroup)
         val switchEnabled: MaterialSwitch = view.findViewById(R.id.switchEnabled)
         val btnTest: View = view.findViewById(R.id.btnTest)
@@ -60,6 +61,7 @@ class FlashConfigAdapter(
         holder.rowFilter.visibility = if (words.isEmpty()) View.GONE else View.VISIBLE
         holder.filtersBlock.visibility = if (from.isEmpty() && words.isEmpty()) View.GONE else View.VISIBLE
 
+        holder.patternRow.visibility = if (config.usesPattern) View.VISIBLE else View.GONE
         holder.tvPattern.text = PatternPresets.nameFor(config.pattern)
         val timings = PatternPresets.parse(config.pattern)
         holder.patternView.apply {

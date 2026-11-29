@@ -85,6 +85,8 @@ class ConfigEditorActivity : AppCompatActivity() {
     private lateinit var beepRow: View
     private lateinit var btnChooseSound: Button
     private lateinit var tvToneNote: View
+    private lateinit var patternLabel: View
+    private lateinit var patternSection: View
 
     private val pickSound = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) {
@@ -155,6 +157,8 @@ class ConfigEditorActivity : AppCompatActivity() {
         beepRow = findViewById(R.id.beepRow)
         btnChooseSound = findViewById(R.id.btnChooseSound)
         tvToneNote = findViewById(R.id.tvToneNote)
+        patternLabel = findViewById(R.id.patternLabel)
+        patternSection = findViewById(R.id.patternSection)
         acRepeat = findViewById(R.id.acRepeat)
         btnExactAlarm = findViewById(R.id.btnExactAlarm)
         
@@ -419,7 +423,16 @@ class ConfigEditorActivity : AppCompatActivity() {
         }
     }
 
+    /** Hide the pattern when nothing uses it (only a tone selected). */
+    private fun updatePatternVisibility() {
+        val used = cbFlash.isChecked || cbVibration.isChecked || (cbSound.isChecked && soundUri.isEmpty())
+        val v = if (used) View.VISIBLE else View.GONE
+        patternLabel.visibility = v
+        patternSection.visibility = v
+    }
+
     private fun updateSoundUi() {
+        updatePatternVisibility()
         val tone = soundUri.isNotEmpty()
         beepRow.visibility = if (tone) View.GONE else View.VISIBLE
         btnChooseSound.visibility = if (tone) View.VISIBLE else View.GONE
@@ -436,7 +449,10 @@ class ConfigEditorActivity : AppCompatActivity() {
         toneContainer.visibility = if (cbSound.isChecked) View.VISIBLE else View.GONE
         cbSound.setOnCheckedChangeListener { _, checked ->
             toneContainer.visibility = if (checked) View.VISIBLE else View.GONE
+            updatePatternVisibility()
         }
+        cbFlash.setOnCheckedChangeListener { _, _ -> updatePatternVisibility() }
+        cbVibration.setOnCheckedChangeListener { _, _ -> updatePatternVisibility() }
         tvToneHz.text = "${sliderTone.value.toInt()} Hz"
         sliderTone.addOnChangeListener { _, value, _ -> tvToneHz.text = "${value.toInt()} Hz" }
         // On release, beep the selected pattern (sound only) at the new frequency.

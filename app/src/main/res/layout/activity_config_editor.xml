@@ -261,12 +261,14 @@
 
             <!-- Pattern -->
             <TextView
+                android:id="@+id/patternLabel"
                 style="@style/SectionLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Pattern" />
 
             <LinearLayout
+                android:id="@+id/patternSection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
