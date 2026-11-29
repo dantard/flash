@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace = "ws.pomelo.flash"
+    namespace = "com.kneadingcat.flash"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "ws.pomelo.flash"
+        applicationId = "com.kneadingcat.flash"
         minSdk = 24
         targetSdk = 36
         versionCode = 1

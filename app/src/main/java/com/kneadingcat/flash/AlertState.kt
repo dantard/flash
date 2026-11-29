@@ -1,0 +1,58 @@
+package com.kneadingcat.flash
+
+import android.content.ComponentName
+import android.content.Context
+import android.service.quicksettings.TileService
+
+/** Global on/off for all alerts, shared by the main screen and the quick-settings tile. */
+object AlertState {
+    private const val PREFS = "FlashPrefs"
+    private const val KEY_PAUSED = "paused"
+    private const val KEY_SCREEN_OFF_ONLY = "screen_off_only"
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Torch brightness, 10..100 % of the maximum level (Android 13+ with a dimmable flash). */
+    fun torchStrengthPct(context: Context): Int = prefs(context).getInt("torch_strength_pct", 100)
+    fun setTorchStrengthPct(context: Context, v: Int) = prefs(context).edit().putInt("torch_strength_pct", v).apply()
+
+    /** When on, the beep plays at [beepVolumePct] of the alarm stream's range, whatever the alarm volume. */
+    fun isBeepVolumeCustom(context: Context): Boolean = prefs(context).getBoolean("beep_volume_custom", false)
+    fun setBeepVolumeCustom(context: Context, v: Boolean) = prefs(context).edit().putBoolean("beep_volume_custom", v).apply()
+    fun beepVolumePct(context: Context): Int = prefs(context).getInt("beep_volume_pct", 80)
+    fun setBeepVolumePct(context: Context, v: Int) = prefs(context).edit().putInt("beep_volume_pct", v).apply()
+
+    /** Alert only when the phone lies face down (checked only when a notification arrives). */
+    fun isFaceDownOnly(context: Context): Boolean = prefs(context).getBoolean("face_down_only", false)
+    fun setFaceDownOnly(context: Context, v: Boolean) = prefs(context).edit().putBoolean("face_down_only", v).apply()
+
+    /** Flash while a call is ringing (Phone app, WhatsApp, Telegram... any call notification). */
+    fun isCallFlashOn(context: Context): Boolean = prefs(context).getBoolean("call_flash", false)
+    fun setCallFlashOn(context: Context, v: Boolean) = prefs(context).edit().putBoolean("call_flash", v).apply()
+
+    /** Short description of the global conditions, for the status card. */
+    fun conditionsSummary(context: Context): String = listOfNotNull(
+        if (isScreenOffOnly(context)) context.getString(R.string.cond_screen_off) else null,
+        if (isFaceDownOnly(context)) context.getString(R.string.cond_face_down) else null
+    ).joinToString(" · ")
+
+    /** Alert only when the phone isn't being used (applies to every app). */
+    fun isScreenOffOnly(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SCREEN_OFF_ONLY, false)
+
+    fun setScreenOffOnly(context: Context, value: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_SCREEN_OFF_ONLY, value).apply()
+    }
+
+    fun isPaused(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAUSED, false)
+
+    fun setPaused(context: Context, paused: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_PAUSED, paused).apply()
+        if (paused) FlashNotificationService.instance?.onPaused()
+        // Refresh the tile if it's in the user's quick settings.
+        try {
+            TileService.requestListeningState(context, ComponentName(context, PauseTileService::class.java))
+        } catch (e: Exception) { }
+    }
+}

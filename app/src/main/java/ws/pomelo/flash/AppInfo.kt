@@ -1,9 +1,0 @@
-package ws.pomelo.flash
-
-import android.graphics.drawable.Drawable
-
-data class AppInfo(
-    val name: String,
-    val packageName: String,
-    val icon: Drawable
-)
