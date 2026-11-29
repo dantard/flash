@@ -226,6 +226,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshHeader() {
+        adapter.setPaused(AlertState.isPaused(this))
         header.update(AlertState.isPaused(this), AlertState.conditionsSummary(this), configs.size, configs.count { it.isEnabled })
     }
 

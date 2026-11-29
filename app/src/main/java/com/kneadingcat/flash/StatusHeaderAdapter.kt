@@ -60,21 +60,18 @@ class StatusHeaderAdapter(
         val v = card
         fun color(attr: Int) = MaterialColors.getColor(v, attr)
 
-        val cardBg: Int; val onCard: Int; val circle: Int; val onCircle: Int
+        // Flat, part of the app bar: only the icon circle carries the on/paused colour.
+        val circle: Int; val onCircle: Int
         if (paused) {
-            cardBg = color(M.attr.colorSurfaceContainerHighest); onCard = color(M.attr.colorOnSurface)
-            circle = color(M.attr.colorOutlineVariant); onCircle = color(M.attr.colorOnSurfaceVariant)
+            circle = color(M.attr.colorSurfaceContainerHighest); onCircle = color(M.attr.colorOnSurfaceVariant)
         } else {
-            cardBg = color(M.attr.colorPrimaryContainer); onCard = color(M.attr.colorOnPrimaryContainer)
-            circle = color(androidx.appcompat.R.attr.colorPrimary); onCircle = color(M.attr.colorOnPrimary)
+            circle = color(M.attr.colorPrimaryContainer); onCircle = color(M.attr.colorOnPrimaryContainer)
         }
-        card.setCardBackgroundColor(cardBg)
         iconBg.backgroundTintList = ColorStateList.valueOf(circle)
         icon.setImageResource(if (paused) R.drawable.ic_pause else R.drawable.ic_bolt)
         icon.imageTintList = ColorStateList.valueOf(onCircle)
-        title.setTextColor(onCard)
-        subtitle.setTextColor(onCard)
-        subtitle.alpha = 0.8f
+        title.setTextColor(color(M.attr.colorOnSurface))
+        subtitle.setTextColor(color(M.attr.colorOnSurfaceVariant))
 
         val ctx = v.context
         title.text = ctx.getString(if (paused) R.string.status_paused else R.string.status_on)

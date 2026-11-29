@@ -25,6 +25,16 @@ class FlashConfigAdapter(
     val selected = LinkedHashSet<String>()
     val selectedConfigs: List<FlashConfig> get() = configs.filter { it.id in selected }
 
+    /** Everything paused: cards are dimmed but stay fully usable. */
+    private var paused = false
+
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
+    fun setPaused(value: Boolean) {
+        if (paused == value) return
+        paused = value
+        notifyDataSetChanged()
+    }
+
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val ivIcon: ImageView = view.findViewById(R.id.ivAppIcon)
         val headerText: View = view.findViewById(R.id.headerText)
@@ -111,6 +121,7 @@ class FlashConfigAdapter(
         holder.itemView.setOnLongClickListener { toggleSelection(holder, config); true }
         holder.btnTest.setOnClickListener { onTest(config) }
         bindSelection(holder, config)
+        holder.itemView.alpha = if (paused) PAUSED_ALPHA else 1f
     }
 
     private fun toggleSelection(holder: ViewHolder, config: FlashConfig) {
@@ -196,5 +207,9 @@ class FlashConfigAdapter(
         configs = newConfigs
         selected.retainAll(newConfigs.map { it.id }.toSet())
         notifyDataSetChanged()
+    }
+
+    companion object {
+        private const val PAUSED_ALPHA = 0.5f
     }
 }
