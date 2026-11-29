@@ -208,7 +208,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshHeader() {
-        header.update(AlertState.isPaused(this), AlertState.isScreenOffOnly(this), configs.size, configs.count { it.isEnabled })
+        header.update(AlertState.isPaused(this), AlertState.conditionsSummary(this), configs.size, configs.count { it.isEnabled })
     }
 
     /** Plays the config's full alert now (flash, vibration, beep), ignoring pause and filters. */

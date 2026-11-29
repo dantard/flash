@@ -18,7 +18,7 @@ class StatusHeaderAdapter(
 ) : RecyclerView.Adapter<StatusHeaderAdapter.VH>() {
 
     private var paused = false
-    private var screenOffOnly = false
+    private var conditions = ""
     private var appCount = 0
     private var activeCount = 0
 
@@ -33,9 +33,9 @@ class StatusHeaderAdapter(
         val emptyState: View = view.findViewById(R.id.emptyState)
     }
 
-    fun update(paused: Boolean, screenOffOnly: Boolean, appCount: Int, activeCount: Int) {
+    fun update(paused: Boolean, conditions: String, appCount: Int, activeCount: Int) {
         this.paused = paused
-        this.screenOffOnly = screenOffOnly
+        this.conditions = conditions
         this.appCount = appCount
         this.activeCount = activeCount
         notifyItemChanged(0)
@@ -72,7 +72,7 @@ class StatusHeaderAdapter(
             appCount == 0 -> "Add an app to get started"
             activeCount == 1 -> "Watching 1 app"
             else -> "Watching $activeCount of $appCount apps"
-        } + if (!paused && screenOffOnly) " · screen off only" else ""
+        } + if (!paused && conditions.isNotEmpty()) " · $conditions" else ""
 
         h.switch.setOnCheckedChangeListener(null)
         h.switch.isChecked = !paused

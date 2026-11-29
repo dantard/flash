@@ -21,6 +21,7 @@ import java.util.*
 
 class FlashNotificationService : NotificationListenerService() {
     private lateinit var flashManager: FlashManager
+    private lateinit var faceDownDetector: FaceDownDetector
     private lateinit var alarmManager: AlarmManager
     private lateinit var powerManager: PowerManager
     private lateinit var keyguardManager: KeyguardManager
@@ -64,6 +65,7 @@ class FlashNotificationService : NotificationListenerService() {
         super.onCreate()
         instance = this
         flashManager = FlashManager(this)
+        faceDownDetector = FaceDownDetector(this)
         alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
@@ -146,7 +148,7 @@ class FlashNotificationService : NotificationListenerService() {
             return
         }
         lastAlertAt[config.id] = now
-        play(config)
+        playIfPositionAllows(config)
 
         if (config.repeatMinutes > 0) {
             repeats[sbn.key] = Repeat(config)
@@ -158,6 +160,17 @@ class FlashNotificationService : NotificationListenerService() {
     fun onPaused() {
         cancelAllRepeats()
         flashManager.stop()
+    }
+
+    /**
+     * With "only when face down" on, read the orientation now (sensor on for a moment, then off)
+     * and alert only if the phone is lying screen-down. Otherwise alert straight away.
+     */
+    private fun playIfPositionAllows(c: FlashConfigData) {
+        if (!AlertState.isFaceDownOnly(this)) return play(c)
+        faceDownDetector.check { faceDown ->
+            if (faceDown) play(c) else Log.d(TAG, "Not face down: skipping alert")
+        }
     }
 
     private fun play(c: FlashConfigData) {
@@ -182,7 +195,7 @@ class FlashNotificationService : NotificationListenerService() {
         }
 
         // Screen on but locked (e.g. lit by another notification): skip this round if required.
-        if (!(AlertState.isScreenOffOnly(this) && isScreenInUse())) play(c)
+        if (!(AlertState.isScreenOffOnly(this) && isScreenInUse())) playIfPositionAllows(c)
 
         repeat.count++
         if (repeat.count < MAX_REPEATS) scheduleRepeat(key, c.repeatMinutes)

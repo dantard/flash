@@ -57,6 +57,16 @@ class SettingsActivity : AppCompatActivity() {
         sw.setOnCheckedChangeListener { _, checked -> AlertState.setScreenOffOnly(this, checked) }
         rowScreenOff.setOnClickListener { sw.toggle() }
 
+        // Face-down switch row
+        val rowFaceDown = findViewById<View>(R.id.rowFaceDown)
+        setRow(rowFaceDown, R.drawable.ic_face_down, "Only when face down",
+            "Position is checked only when a notification arrives, to save battery")
+        val swFace = rowFaceDown.findViewById<MaterialSwitch>(R.id.rowSwitch)
+        swFace.visibility = View.VISIBLE
+        swFace.isChecked = AlertState.isFaceDownOnly(this)
+        swFace.setOnCheckedChangeListener { _, checked -> AlertState.setFaceDownOnly(this, checked) }
+        rowFaceDown.setOnClickListener { swFace.toggle() }
+
         setupFlashAndSound()
 
         rowNotif.setOnClickListener { open(Permissions.notificationAccessIntent()) }
