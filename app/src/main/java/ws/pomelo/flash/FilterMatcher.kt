@@ -33,12 +33,31 @@ object FilterMatcher {
         return words.filter { normalizedContent.contains(it) }.maxOfOrNull { it.length }
     }
 
-    /** Picks the best-matching item, or null if none match. */
-    fun <T> best(items: List<T>, content: String, filterOf: (T) -> String): T? {
-        val normalized = normalize(content)
+    /** Picks the best-matching item by message filter only, or null if none match. */
+    fun <T> best(items: List<T>, content: String, filterOf: (T) -> String): T? =
+        best(items, content, "", filterOf) { "" }
+
+    /**
+     * Picks the best item whose message filter matches [content] AND whose sender filter matches
+     * [senderContent] (sender/chat names). Score = sum of both, so a config naming a sender beats
+     * one that doesn't. Null if none match.
+     */
+    fun <T> best(
+        items: List<T>, content: String, senderContent: String,
+        filterOf: (T) -> String, senderOf: (T) -> String
+    ): T? {
+        val text = normalize(content)
+        val sender = normalize(senderContent)
         return items
-            .mapNotNull { item -> matchScore(filterOf(item), normalized)?.let { item to it } }
-            .sortedWith(compareByDescending<Pair<T, Int>> { it.second }.thenBy { normalize(filterOf(it.first)) })
+            .mapNotNull { item ->
+                val m = matchScore(filterOf(item), text) ?: return@mapNotNull null
+                val s = matchScore(senderOf(item), sender) ?: return@mapNotNull null
+                item to (m + s)
+            }
+            .sortedWith(
+                compareByDescending<Pair<T, Int>> { it.second }
+                    .thenBy { normalize(senderOf(it.first)) + "|" + normalize(filterOf(it.first)) }
+            )
             .firstOrNull()?.first
     }
 }

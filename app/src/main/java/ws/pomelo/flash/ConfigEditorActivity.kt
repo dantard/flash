@@ -46,6 +46,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     private var endTime = "23:59"
 
     private lateinit var etFilter: EditText
+    private lateinit var etFrom: EditText
     private lateinit var patternSelector: View
     private lateinit var selectedPatternRow: View
     private var accentColor = 0
@@ -100,6 +101,7 @@ class ConfigEditorActivity : AppCompatActivity() {
         val tvName = findViewById<TextView>(R.id.tvAppName)
         val tvPackage = findViewById<TextView>(R.id.tvPackageName)
         etFilter = findViewById(R.id.etFilter)
+        etFrom = findViewById(R.id.etFrom)
         patternSelector = findViewById(R.id.patternSelector)
         selectedPatternRow = findViewById(R.id.selectedPatternRow)
         btnPreview = findViewById(R.id.btnPreview)
@@ -129,6 +131,7 @@ class ConfigEditorActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
         if (configId != null) {
             etFilter.setText(prefs.getString("${configId}_filter", ""))
+            etFrom.setText(prefs.getString("${configId}_from", ""))
             val stored = prefs.getString("${configId}_pattern", null)
             val preset = PatternPresets.findByPattern(stored)
             val timings = PatternPresets.parse(stored)
@@ -199,7 +202,7 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     /** Everything the user can edit, to detect unsaved changes. */
     private fun currentState(): String = listOf(
-        etFilter.text.toString(), selectedPattern.pattern, startTime, endTime,
+        etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
         cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(),
         repeatMinutes
     ).joinToString("|")
@@ -236,6 +239,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             putStringSet("config_ids", configIds)
             putString("${id}_package", packageName)
             putString("${id}_filter", filter)
+            putString("${id}_from", etFrom.text.toString().trim())
             putString("${id}_pattern", pattern)
             putString("${id}_start_time", startTime)
             putString("${id}_end_time", endTime)
@@ -265,6 +269,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             putStringSet("config_ids", configIds)
             remove("${configId}_package")
             remove("${configId}_filter")
+            remove("${configId}_from")
             remove("${configId}_pattern")
             remove("${configId}_start_time")
             remove("${configId}_end_time")

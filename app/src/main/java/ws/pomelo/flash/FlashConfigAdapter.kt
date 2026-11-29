@@ -42,9 +42,16 @@ class FlashConfigAdapter(
         val config = configs[position]
         holder.ivIcon.setImageDrawable(config.icon)
         holder.tvName.text = config.appName
-        val words = config.filterText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        holder.tvFilter.text = if (words.isEmpty()) "All messages"
-            else "Containing " + words.joinToString(" or ") { "“$it”" }
+        fun quoted(s: String) = s.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            .joinToString(" or ") { "“$it”" }
+        val from = quoted(config.fromFilter)
+        val words = quoted(config.filterText)
+        holder.tvFilter.text = when {
+            from.isEmpty() && words.isEmpty() -> "All messages"
+            from.isEmpty() -> "Containing $words"
+            words.isEmpty() -> "From $from"
+            else -> "From $from, containing $words"
+        }
 
         holder.tvPattern.text = PatternPresets.nameFor(config.pattern)
         val timings = PatternPresets.parse(config.pattern)

@@ -14,7 +14,7 @@ package ws.pomelo.flash
  */
 class NewMessageTracker(private val maxKeys: Int = 500) {
 
-    data class Message(val time: Long, val text: String)
+    data class Message(val time: Long, val text: String, val sender: String = "")
 
     private val lastMessageTime = HashMap<String, Long>()
     private val lastFallbackId = HashMap<String, String>()
@@ -25,7 +25,11 @@ class NewMessageTracker(private val maxKeys: Int = 500) {
      * @param fallbackId identity of the fallback content (e.g. text + post time)
      * @return the new text to match filters against, or null if nothing is new
      */
-    fun newContent(key: String, messages: List<Message>, fallbackText: String, fallbackId: String): String? {
+    fun newContent(key: String, messages: List<Message>, fallbackText: String, fallbackId: String): String? =
+        newMessages(key, messages, fallbackText, fallbackId)?.joinToString(" ") { it.text }
+
+    /** Like [newContent] but returns the new messages themselves (oldest first), with their senders. */
+    fun newMessages(key: String, messages: List<Message>, fallbackText: String, fallbackId: String): List<Message>? {
         if (lastMessageTime.size > maxKeys) lastMessageTime.clear()
         if (lastFallbackId.size > maxKeys) lastFallbackId.clear()
 
@@ -36,12 +40,12 @@ class NewMessageTracker(private val maxKeys: Int = 500) {
                         else messages.filter { it.time > since }
             lastMessageTime[key] = maxOf(newest, since ?: Long.MIN_VALUE)
             if (fresh.isEmpty()) return null
-            return fresh.sortedBy { it.time }.joinToString(" ") { it.text }
+            return fresh.sortedBy { it.time }
         }
 
         if (lastFallbackId[key] == fallbackId) return null
         lastFallbackId[key] = fallbackId
-        return fallbackText
+        return listOf(Message(0, fallbackText))
     }
 
     fun forget(key: String) {

@@ -10,6 +10,7 @@ data class FlashConfig(
     val icon: Drawable?,
     var pattern: String,
     var filterText: String = "",
+    var fromFilter: String = "",
     var startTime: String, // e.g., "22:00"
     var endTime: String,   // e.g., "07:00"
     var isEnabled: Boolean,

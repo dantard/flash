@@ -128,13 +128,20 @@ class FlashNotificationService : NotificationListenerService() {
             ?.mapNotNull { b ->
                 val bundle = b as? android.os.Bundle ?: return@mapNotNull null
                 val msg = bundle.getCharSequence("text")?.toString() ?: return@mapNotNull null
-                NewMessageTracker.Message(bundle.getLong("time"), msg)
+                @Suppress("DEPRECATION")
+                val sender = bundle.getCharSequence("sender")?.toString()
+                    ?: (bundle.getParcelable("sender_person") as? android.app.Person)?.name?.toString()
+                    ?: ""
+                NewMessageTracker.Message(bundle.getLong("time"), msg, sender)
             } ?: emptyList()
         val fallback = if (bigText.isNotEmpty()) bigText else text
-        val newText = messageTracker.newContent(sbn.key, messages, fallback, "$title|$fallback|${n.`when`}")
+        val fresh = messageTracker.newMessages(sbn.key, messages, fallback, "$title|$fallback|${n.`when`}")
             ?: return // re-post / update without a new message
-        // Match filters against the new message(s) only (plus the sender/chat title).
-        val fullContent = "$title $newText"
+        // Message filter: the new message(s) only (plus the title, as before).
+        val fullContent = "$title " + fresh.joinToString(" ") { it.text }
+        // "From" filter: chat/group name, notification title and the senders of the new messages.
+        val conversation = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString() ?: ""
+        val senderContent = (listOf(title, conversation) + fresh.map { it.sender }).joinToString(" | ")
 
         val packageConfigs = configIds
             .filter { prefs.getString("${it}_package", "") == pkg && prefs.getBoolean("${it}_enabled", true) }
@@ -142,7 +149,7 @@ class FlashNotificationService : NotificationListenerService() {
         if (packageConfigs.isEmpty()) return
 
         // Most specific match wins; a config with no filter is the fallback.
-        val config = FilterMatcher.best(packageConfigs, fullContent) { it.filter } ?: return
+        val config = FilterMatcher.best(packageConfigs, fullContent, senderContent, { it.filter }, { it.from }) ?: return
 
         if (!isCurrentTimeInRange(config.start, config.end)) return
         if (AlertState.isScreenOffOnly(this) && isScreenInUse()) {
@@ -322,6 +329,7 @@ class FlashNotificationService : NotificationListenerService() {
     private data class FlashConfigData(
         val id: String,
         val filter: String,
+        val from: String,
         val pattern: String,
         val start: String,
         val end: String,
@@ -335,6 +343,7 @@ class FlashNotificationService : NotificationListenerService() {
             fun load(prefs: android.content.SharedPreferences, id: String) = FlashConfigData(
                 id = id,
                 filter = prefs.getString("${id}_filter", "") ?: "",
+                from = prefs.getString("${id}_from", "") ?: "",
                 pattern = prefs.getString("${id}_pattern", "200,200") ?: "200,200",
                 start = prefs.getString("${id}_start_time", "00:00") ?: "00:00",
                 end = prefs.getString("${id}_end_time", "23:59") ?: "23:59",

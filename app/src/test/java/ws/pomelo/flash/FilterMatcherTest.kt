@@ -47,6 +47,39 @@ class FilterMatcherTest {
         assertNull(pick(emptyList(), "hello"))
     }
 
+    private data class Cfg(val from: String, val filter: String)
+    private fun pickFrom(cfgs: List<Cfg>, text: String, sender: String) =
+        FilterMatcher.best(cfgs, text, sender, { it.filter }, { it.from })
+
+    @Test
+    fun senderMustMatchWhenSet() {
+        val mama = Cfg("mamá", "")
+        assertEquals(mama, pickFrom(listOf(mama), "hola", "Mama"))
+        assertNull(pickFrom(listOf(mama), "hola", "Juan"))
+    }
+
+    @Test
+    fun bothSenderAndTextMustMatch() {
+        val c = Cfg("Trabajo", "urgente")
+        assertEquals(c, pickFrom(listOf(c), "es urgente", "Trabajo: Ana"))
+        assertNull(pickFrom(listOf(c), "es urgente", "Familia"))
+        assertNull(pickFrom(listOf(c), "hola", "Trabajo"))
+    }
+
+    @Test
+    fun senderConfigBeatsGenericOne() {
+        val any = Cfg("", "")
+        val mama = Cfg("mama", "")
+        assertEquals(mama, pickFrom(listOf(any, mama), "hola", "Mamá"))
+        assertEquals(any, pickFrom(listOf(any, mama), "hola", "Juan"))
+    }
+
+    @Test
+    fun severalSenders() {
+        val c = Cfg("mama, papa", "")
+        assertEquals(c, pickFrom(listOf(c), "hi", "Papá"))
+    }
+
     @Test
     fun blankWordsIgnored() {
         assertEquals(listOf("a", "b"), FilterMatcher.keywords(" a, ,b ,"))

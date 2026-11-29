@@ -187,6 +187,7 @@ class MainActivity : AppCompatActivity() {
                 val name = appInfo.loadLabel(pm).toString()
                 val icon = appInfo.loadIcon(pm)
                 val filterText = prefs.getString("${id}_filter", "") ?: ""
+                val fromFilter = prefs.getString("${id}_from", "") ?: ""
                 val pattern = prefs.getString("${id}_pattern", "200,200") ?: "200,200"
                 val startTime = prefs.getString("${id}_start_time", "00:00") ?: "00:00"
                 val endTime = prefs.getString("${id}_end_time", "23:59") ?: "23:59"
@@ -197,7 +198,7 @@ class MainActivity : AppCompatActivity() {
                 val toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ)
                 val repeatMinutes = prefs.getInt("${id}_repeat_min", 0)
 
-                configs.add(FlashConfig(id, pkg, name, icon, pattern, filterText, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes))
+                configs.add(FlashConfig(id, pkg, name, icon, pattern, filterText, fromFilter, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes))
             } catch (e: PackageManager.NameNotFoundException) {
                 // App uninstalled
             }

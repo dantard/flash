@@ -63,6 +63,14 @@ class NewMessageTrackerTest {
     }
 
     @Test
+    fun newMessagesKeepSenders() {
+        val t = NewMessageTracker()
+        t.newMessages(key, listOf(Message(1000, "a", "Ana")), "", "")
+        val fresh = t.newMessages(key, listOf(Message(1000, "a", "Ana"), Message(2000, "b", "Luis")), "", "")
+        assertEquals(listOf("Luis"), fresh?.map { it.sender })
+    }
+
+    @Test
     fun fallbackUsesIdentity() {
         val t = NewMessageTracker()
         assertEquals("hi", t.newContent(key, emptyList(), "hi", "hi|100"))
