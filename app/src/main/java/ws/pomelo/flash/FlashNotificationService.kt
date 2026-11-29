@@ -25,8 +25,8 @@ class FlashNotificationService : NotificationListenerService() {
     private lateinit var powerManager: PowerManager
     private lateinit var keyguardManager: KeyguardManager
 
-    /** Last content seen per notification key, to ignore re-posts/updates of the same message. */
-    private val seenContent = HashMap<String, String>()
+    /** Tells new messages apart from re-posts of ones already seen. */
+    private val messageTracker = NewMessageTracker()
     /** Last time each package triggered an alert, to collapse bursts (e.g. message + summary). */
     private val lastAlertAt = HashMap<String, Long>()
     /** Pending "repeat until seen" alerts, by notification key. */
@@ -71,7 +71,7 @@ class FlashNotificationService : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        seenContent.remove(sbn.key)
+        messageTracker.forget(sbn.key)
         cancelRepeat(sbn.key)
     }
 
@@ -87,25 +87,24 @@ class FlashNotificationService : NotificationListenerService() {
         val prefs = getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
         val configIds = prefs.getStringSet("config_ids", emptySet()) ?: emptySet()
 
-        // Get notification content for filtering
+        // Work out what is new in this notification (chat apps re-post all unread messages).
         val extras = n.extras
         // Titles are often styled (SpannableString), so read them as CharSequence, not String.
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString() ?: ""
-        // Grouped chats keep the individual messages in EXTRA_TEXT_LINES / EXTRA_MESSAGES.
-        val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString(" ") ?: ""
         @Suppress("DEPRECATION")
         val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
-            ?.mapNotNull { (it as? android.os.Bundle)?.getCharSequence("text")?.toString() }
-            ?.joinToString(" ") ?: ""
-        val fullContent = "$title $text $bigText $lines $messages".lowercase()
-
-        // Same notification re-posted with the same content (updates, re-sorts): not a new message.
-        val contentKey = "$title|$text"
-        if (seenContent[sbn.key] == contentKey) return
-        if (seenContent.size > 500) seenContent.clear()
-        seenContent[sbn.key] = contentKey
+            ?.mapNotNull { b ->
+                val bundle = b as? android.os.Bundle ?: return@mapNotNull null
+                val msg = bundle.getCharSequence("text")?.toString() ?: return@mapNotNull null
+                NewMessageTracker.Message(bundle.getLong("time"), msg)
+            } ?: emptyList()
+        val fallback = if (bigText.isNotEmpty()) bigText else text
+        val newText = messageTracker.newContent(sbn.key, messages, fallback, "$title|$fallback|${n.`when`}")
+            ?: return // re-post / update without a new message
+        // Match filters against the new message(s) only (plus the sender/chat title).
+        val fullContent = "$title $newText".lowercase()
 
         val packageConfigs = configIds
             .filter { prefs.getString("${it}_package", "") == pkg && prefs.getBoolean("${it}_enabled", true) }
@@ -256,7 +255,7 @@ class FlashNotificationService : NotificationListenerService() {
 
     companion object {
         private const val TAG = "FlashNotification"
-        private const val DEBOUNCE_MS = 3000L
+        private const val DEBOUNCE_MS = 1000L
         const val MAX_REPEATS = 10
 
         /** Repeat interval choices in minutes (0 = off). */
