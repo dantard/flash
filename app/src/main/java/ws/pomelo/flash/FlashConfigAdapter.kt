@@ -34,7 +34,7 @@ class FlashConfigAdapter(
         holder.ivIcon.setImageDrawable(config.icon)
         holder.tvName.text = config.appName
         holder.tvFilter.text = if (config.filterText.isEmpty()) "Filter: [Any]" else "Filter: ${config.filterText}"
-        holder.tvPattern.text = "Pattern: ${config.pattern}"
+        holder.tvPattern.text = "Pattern: ${PatternPresets.nameFor(config.pattern)}"
         holder.tvInterval.text = "Active: ${config.startTime} - ${config.endTime}"
         
         // Remove listener before setting state to avoid triggering onToggle

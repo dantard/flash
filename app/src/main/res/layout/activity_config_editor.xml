@@ -65,6 +65,21 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
+                android:text="Filter Text (Notify only if message contains this)"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etFilter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Leave empty for all messages"
+                android:inputType="text" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
                 android:text="Notification Options"
                 android:textColor="?android:attr/textColorPrimary"
                 android:textStyle="bold" />
@@ -88,35 +103,94 @@
                 android:layout_height="wrap_content"
                 android:text="Sound (Beep)" />
 
+            <LinearLayout
+                android:id="@+id/toneContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="32dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Frequency"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/sliderTone"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:stepSize="50"
+                    android:valueFrom="200"
+                    android:valueTo="4000"
+                    android:value="1000"
+                    app:labelBehavior="gone" />
+
+                <TextView
+                    android:id="@+id/tvToneHz"
+                    android:layout_width="64dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:text="1000 Hz"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Filter Text (Notify only if message contains this)"
+                android:text="Pattern"
                 android:textColor="?android:attr/textColorPrimary"
                 android:textStyle="bold" />
 
-            <EditText
-                android:id="@+id/etFilter"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Leave empty for all messages"
-                android:inputType="text" />
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="Notification Pattern (ms)"
-                android:textColor="?android:attr/textColorPrimary"
-                android:textStyle="bold" />
+                <LinearLayout
+                    android:id="@+id/patternSelector"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-            <EditText
-                android:id="@+id/etPattern"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="e.g. 200,100,200"
-                android:inputType="text" />
+                    <include
+                        android:id="@+id/selectedPatternRow"
+                        layout="@layout/item_pattern_row"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1" />
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="Choose pattern"
+                        android:src="@android:drawable/arrow_down_float"
+                        app:tint="?android:attr/textColorSecondary" />
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/btnPreview"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Preview pattern"
+                    android:src="@android:drawable/ic_media_play"
+                    app:tint="?attr/colorPrimary" />
+            </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"

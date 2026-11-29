@@ -38,7 +38,8 @@ class FlashNotificationService : NotificationListenerService() {
                     end = prefs.getString("${id}_end_time", "23:59") ?: "23:59",
                     useFlash = prefs.getBoolean("${id}_use_flash", true),
                     useVibration = prefs.getBoolean("${id}_use_vibration", false),
-                    useSound = prefs.getBoolean("${id}_use_sound", false)
+                    useSound = prefs.getBoolean("${id}_use_sound", false),
+                    toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ)
                 ))
             }
         }
@@ -53,7 +54,7 @@ class FlashNotificationService : NotificationListenerService() {
 
         matchedConfig?.let {
             if (isCurrentTimeInRange(it.start, it.end)) {
-                flashManager.playPattern(it.pattern, it.useFlash, it.useVibration, it.useSound)
+                flashManager.playPattern(it.pattern, it.useFlash, it.useVibration, it.useSound, it.toneHz)
             }
         }
     }
@@ -86,6 +87,7 @@ class FlashNotificationService : NotificationListenerService() {
         val end: String,
         val useFlash: Boolean,
         val useVibration: Boolean,
-        val useSound: Boolean
+        val useSound: Boolean,
+        val toneHz: Int
     )
 }

@@ -2,20 +2,35 @@ package ws.pomelo.flash
 
 import android.content.Context
 import android.hardware.camera2.CameraManager
-import android.media.AudioManager
-import android.media.ToneGenerator
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
 import kotlinx.coroutines.*
+import kotlin.math.PI
+import kotlin.math.sin
 
+/**
+ * Plays a pattern (ON, OFF, ON, ... in ms) on flash, vibration and sound, keeping all three in step.
+ *
+ * Sound and vibration are each prepared up front as a single waveform covering the whole pattern
+ * and started together; the torch is switched against absolute times from the same start instant.
+ * This avoids the drift you get from starting a separate beep/vibration on every ON segment.
+ *
+ * Sound and vibration use the ALARM usage so they get through Do Not Disturb (alarms are allowed
+ * in DND by default).
+ */
 class FlashManager(private val context: Context) {
     private val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
     private val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-    
+
     @Suppress("DEPRECATION")
     private val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
@@ -23,82 +38,166 @@ class FlashManager(private val context: Context) {
     } else {
         context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
     }
-    
-    private var toneGenerator: ToneGenerator? = try {
-        ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100)
-    } catch (e: Exception) {
-        null
-    }
-    
+
+    private val alarmAudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ALARM)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+
     private var cameraId: String? = try { cameraManager.cameraIdList.getOrNull(0) } catch (e: Exception) { null }
 
     private val job = SupervisorJob()
     private val scope = CoroutineScope(Dispatchers.Default + job)
     private var activeJob: Job? = null
 
-    fun playPattern(pattern: String, useFlash: Boolean, useVibration: Boolean, useSound: Boolean) {
-        Log.d("FlashManager", "playPattern: $pattern, flash=$useFlash, vib=$useVibration, sound=$useSound")
-        val id = cameraId
-        val delays = pattern.split(",").mapNotNull { it.trim().toLongOrNull() }
-        if (delays.isEmpty()) return
+    fun playPattern(
+        pattern: String,
+        useFlash: Boolean,
+        useVibration: Boolean,
+        useSound: Boolean,
+        toneHz: Int = DEFAULT_TONE_HZ
+    ) {
+        Log.d(TAG, "playPattern: $pattern, flash=$useFlash, vib=$useVibration, sound=$useSound, tone=${toneHz}Hz")
+        val timings = pattern.split(",").mapNotNull { it.trim().toLongOrNull() }.filter { it > 0 }
+        if (timings.isEmpty()) return
+        val id = if (useFlash) cameraId else null
+        val totalMs = timings.sum().coerceAtMost(MAX_PATTERN_MS)
 
         synchronized(this) {
             activeJob?.cancel()
             activeJob = scope.launch {
                 val wakeLock = try {
                     powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FlashNotify::Lock")
-                } catch (e: Exception) {
-                    null
-                }
-                
+                } catch (e: Exception) { null }
+                var track: AudioTrack? = null
+                var vibrating = false
+
                 try {
-                    wakeLock?.acquire(30000)
-                    
-                    var isOn = true
-                    for (ms in delays) {
-                        if (!isActive) break
-                        
-                        if (isOn) {
-                            if (useFlash && id != null) {
-                                try { cameraManager.setTorchMode(id, true) } catch (e: Exception) {
-                                    Log.e("FlashManager", "Torch error", e)
-                                }
-                            }
-                            if (useVibration) {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                    vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
-                                } else {
-                                    @Suppress("DEPRECATION")
-                                    vibrator.vibrate(ms)
-                                }
-                            }
-                            if (useSound) {
-                                try {
-                                    // Use TONE_PROP_BEEP or TONE_SUP_NOTIFICATION
-                                    toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, ms.toInt())
-                                } catch (e: Exception) {
-                                    Log.e("FlashManager", "Sound error", e)
-                                }
-                            }
-                        } else {
-                            if (useFlash && id != null) {
-                                try { cameraManager.setTorchMode(id, false) } catch (e: Exception) {}
-                            }
-                        }
-                        delay(ms)
-                        isOn = !isOn
+                    wakeLock?.acquire(totalMs + 5000)
+
+                    // Prepare everything before starting, so the start is simultaneous.
+                    if (useSound) track = buildTrack(timings, totalMs, toneHz.toDouble())
+                    val vibEffect = if (useVibration) buildVibration(timings) else null
+
+                    val start = SystemClock.elapsedRealtime()
+                    track?.play()
+                    vibEffect?.let { vibrate(it); vibrating = true }
+
+                    // Torch: switch at absolute offsets from start (no cumulative drift).
+                    var offset = 0L
+                    for ((i, ms) in timings.withIndex()) {
+                        if (offset >= totalMs) break
+                        if (id != null) setTorch(id, i % 2 == 0)
+                        offset += ms
+                        val wait = start + offset - SystemClock.elapsedRealtime()
+                        if (wait > 0) delay(wait)
                     }
+                    if (id != null) setTorch(id, false)
+
+                    // Let the audio tail finish before releasing.
+                    val remaining = start + totalMs + 50 - SystemClock.elapsedRealtime()
+                    if (remaining > 0) delay(remaining)
+                } catch (e: CancellationException) {
+                    // superseded by a newer pattern
                 } catch (e: Exception) {
-                    Log.e("FlashManager", "Error playing pattern", e)
+                    Log.e(TAG, "Error playing pattern", e)
                 } finally {
-                    try {
-                        if (id != null) cameraManager.setTorchMode(id, false)
-                    } catch (e: Exception) {}
+                    if (id != null) setTorch(id, false)
+                    track?.let {
+                        try { it.stop() } catch (e: Exception) {}
+                        it.release()
+                    }
+                    if (vibrating) try { vibrator.cancel() } catch (e: Exception) {}
                     if (wakeLock?.isHeld == true) {
                         try { wakeLock.release() } catch (e: Exception) {}
                     }
                 }
             }
         }
+    }
+
+    fun stop() {
+        synchronized(this) { activeJob?.cancel() }
+    }
+
+    fun release() {
+        job.cancel()
+    }
+
+    private fun setTorch(id: String, on: Boolean) {
+        try { cameraManager.setTorchMode(id, on) } catch (e: Exception) {
+            Log.e(TAG, "Torch error", e)
+        }
+    }
+
+    private fun buildVibration(timings: List<Long>): VibrationEffect? {
+        if (!vibrator.hasVibrator()) return null
+        // createWaveform expects OFF, ON, OFF, ON...: prepend a 0 ms OFF.
+        val wave = LongArray(timings.size + 1)
+        timings.forEachIndexed { i, ms -> wave[i + 1] = ms }
+        return VibrationEffect.createWaveform(wave, -1)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun vibrate(effect: VibrationEffect) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        } else {
+            vibrator.vibrate(effect, alarmAudioAttributes)
+        }
+    }
+
+    /** One static AudioTrack holding the whole pattern: tone during ON, silence during OFF. */
+    private fun buildTrack(timings: List<Long>, totalMs: Long, toneHz: Double): AudioTrack? = try {
+        val numSamples = (SAMPLE_RATE * totalMs / 1000).toInt().coerceAtLeast(1)
+        val buffer = ShortArray(numSamples)
+        val fade = SAMPLE_RATE * 4 / 1000 // 4 ms ramps avoid clicks
+        var pos = 0
+        for ((i, ms) in timings.withIndex()) {
+            val len = (SAMPLE_RATE * ms / 1000).toInt()
+            if (i % 2 == 0) {
+                val f = minOf(fade, len / 2)
+                for (j in 0 until len) {
+                    val idx = pos + j
+                    if (idx >= numSamples) break
+                    val env = when {
+                        f == 0 -> 1.0
+                        j < f -> j.toDouble() / f
+                        j >= len - f -> (len - 1 - j).toDouble() / f
+                        else -> 1.0
+                    }
+                    buffer[idx] = (sin(2 * PI * toneHz * idx / SAMPLE_RATE) * env * AMPLITUDE).toInt().toShort()
+                }
+            }
+            pos += len
+            if (pos >= numSamples) break
+        }
+
+        AudioTrack.Builder()
+            .setAudioAttributes(alarmAudioAttributes)
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(SAMPLE_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(numSamples * 2)
+            .build()
+            .also { it.write(buffer, 0, numSamples) }
+    } catch (e: Exception) {
+        Log.e(TAG, "Sound error", e)
+        null
+    }
+
+    companion object {
+        private const val TAG = "FlashManager"
+        private const val SAMPLE_RATE = 44100
+        const val DEFAULT_TONE_HZ = 1000
+        const val MIN_TONE_HZ = 200
+        const val MAX_TONE_HZ = 4000
+        private const val AMPLITUDE = Short.MAX_VALUE * 0.8
+        private const val MAX_PATTERN_MS = 25_000L
     }
 }

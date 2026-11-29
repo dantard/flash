@@ -4,7 +4,9 @@ import android.app.Activity
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.pm.PackageManager
+import android.animation.ValueAnimator
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.ViewGroup
@@ -13,7 +15,14 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
+import android.view.View
+import android.widget.ArrayAdapter
+import android.widget.ImageButton
+import androidx.appcompat.widget.ListPopupWindow
 import android.widget.Toast
+import android.view.animation.LinearInterpolator
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.slider.Slider
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
@@ -30,10 +39,19 @@ class ConfigEditorActivity : AppCompatActivity() {
     private var endTime = "23:59"
 
     private lateinit var etFilter: EditText
-    private lateinit var etPattern: EditText
+    private lateinit var patternSelector: View
+    private lateinit var selectedPatternRow: View
+    private var accentColor = 0
+    private lateinit var btnPreview: ImageButton
+    private var selectedPattern: PatternPreset = PatternPresets.all[0]
+    private lateinit var previewManager: FlashManager
+    private var previewAnimator: ValueAnimator? = null
     private lateinit var cbFlash: CheckBox
     private lateinit var cbVibration: CheckBox
     private lateinit var cbSound: CheckBox
+    private lateinit var sliderTone: Slider
+    private lateinit var tvToneHz: TextView
+    private lateinit var toneContainer: View
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -62,10 +80,16 @@ class ConfigEditorActivity : AppCompatActivity() {
         val tvName = findViewById<TextView>(R.id.tvAppName)
         val tvPackage = findViewById<TextView>(R.id.tvPackageName)
         etFilter = findViewById(R.id.etFilter)
-        etPattern = findViewById(R.id.etPattern)
+        patternSelector = findViewById(R.id.patternSelector)
+        selectedPatternRow = findViewById(R.id.selectedPatternRow)
+        btnPreview = findViewById(R.id.btnPreview)
+        previewManager = FlashManager(this)
         cbFlash = findViewById(R.id.cbFlash)
         cbVibration = findViewById(R.id.cbVibration)
         cbSound = findViewById(R.id.cbSound)
+        sliderTone = findViewById(R.id.sliderTone)
+        tvToneHz = findViewById(R.id.tvToneHz)
+        toneContainer = findViewById(R.id.toneContainer)
         
         val btnStart = findViewById<Button>(R.id.btnStartTime)
         val btnEnd = findViewById<Button>(R.id.btnEndTime)
@@ -83,18 +107,22 @@ class ConfigEditorActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
         if (configId != null) {
             etFilter.setText(prefs.getString("${configId}_filter", ""))
-            etPattern.setText(prefs.getString("${configId}_pattern", "200,200"))
+            selectedPattern = PatternPresets.findByPattern(prefs.getString("${configId}_pattern", null))
+                ?: PatternPresets.all[0]
             startTime = prefs.getString("${configId}_start_time", "00:00") ?: "00:00"
             endTime = prefs.getString("${configId}_end_time", "23:59") ?: "23:59"
             cbFlash.isChecked = prefs.getBoolean("${configId}_use_flash", true)
             cbVibration.isChecked = prefs.getBoolean("${configId}_use_vibration", false)
             cbSound.isChecked = prefs.getBoolean("${configId}_use_sound", false)
+            setToneHz(prefs.getInt("${configId}_tone_hz", FlashManager.DEFAULT_TONE_HZ))
         } else {
-            etPattern.setText("200,200")
             cbFlash.isChecked = true
             cbVibration.isChecked = false
             cbSound.isChecked = false
         }
+
+        buildPatternSelector()
+        setupToneSlider()
 
         btnStart.text = "Start: $startTime"
         btnEnd.text = "End: $endTime"
@@ -141,7 +169,7 @@ class ConfigEditorActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
         val filter = etFilter.text.toString()
-        val pattern = etPattern.text.toString()
+        val pattern = selectedPattern.pattern
         
         val id = configId ?: UUID.randomUUID().toString()
         
@@ -158,6 +186,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             putBoolean("${id}_use_flash", cbFlash.isChecked)
             putBoolean("${id}_use_vibration", cbVibration.isChecked)
             putBoolean("${id}_use_sound", cbSound.isChecked)
+            putInt("${id}_tone_hz", sliderTone.value.toInt())
             if (configId == null) {
                 putBoolean("${id}_enabled", true)
             }
@@ -185,10 +214,109 @@ class ConfigEditorActivity : AppCompatActivity() {
             remove("${configId}_use_flash")
             remove("${configId}_use_vibration")
             remove("${configId}_use_sound")
+            remove("${configId}_tone_hz")
             apply()
         }
         setResult(Activity.RESULT_OK)
         finish()
+    }
+
+    private fun setToneHz(hz: Int) {
+        val v = hz.coerceIn(FlashManager.MIN_TONE_HZ, FlashManager.MAX_TONE_HZ)
+        // Snap to the slider's 50 Hz steps, otherwise Slider throws.
+        sliderTone.value = (Math.round(v / 50f) * 50).toFloat()
+        tvToneHz.text = "${sliderTone.value.toInt()} Hz"
+    }
+
+    private fun setupToneSlider() {
+        toneContainer.visibility = if (cbSound.isChecked) View.VISIBLE else View.GONE
+        cbSound.setOnCheckedChangeListener { _, checked ->
+            toneContainer.visibility = if (checked) View.VISIBLE else View.GONE
+        }
+        tvToneHz.text = "${sliderTone.value.toInt()} Hz"
+        sliderTone.addOnChangeListener { _, value, _ -> tvToneHz.text = "${value.toInt()} Hz" }
+        // On release, beep the selected pattern (sound only) at the new frequency.
+        sliderTone.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {}
+            override fun onStopTrackingTouch(slider: Slider) {
+                previewManager.playPattern(selectedPattern.pattern, false, false, true, slider.value.toInt())
+            }
+        })
+    }
+
+    private fun bindPatternRow(row: View, preset: PatternPreset) {
+        row.findViewById<TextView>(R.id.tvPatternName).text = preset.name
+        row.findViewById<PatternView>(R.id.patternView).apply {
+            timings = preset.timings
+            scaleMs = PatternPresets.maxTotalMs
+            color = accentColor
+            progress = -1f
+        }
+    }
+
+    private fun buildPatternSelector() {
+        accentColor = MaterialColors.getColor(patternSelector, androidx.appcompat.R.attr.colorPrimary)
+        bindPatternRow(selectedPatternRow, selectedPattern)
+        patternSelector.setOnClickListener { showPatternPopup() }
+        btnPreview.setOnClickListener { previewPattern() }
+    }
+
+    private fun showPatternPopup() {
+        val presets = PatternPresets.all
+        val density = resources.displayMetrics.density
+        val popup = ListPopupWindow(this)
+        popup.anchorView = patternSelector
+        popup.width = patternSelector.width
+        popup.height = (260 * density).toInt()
+        popup.isModal = true
+        popup.setAdapter(object : ArrayAdapter<PatternPreset>(this, R.layout.item_pattern_row, presets) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = convertView ?: LayoutInflater.from(context).inflate(R.layout.item_pattern_row, parent, false)
+                bindPatternRow(row, presets[position])
+                row.setBackgroundColor(
+                    if (presets[position] == selectedPattern) (accentColor and 0x00FFFFFF) or 0x22000000
+                    else android.graphics.Color.TRANSPARENT
+                )
+                return row
+            }
+        })
+        popup.setOnItemClickListener { _, _, position, _ ->
+            selectedPattern = presets[position]
+            bindPatternRow(selectedPatternRow, selectedPattern)
+            popup.dismiss()
+            previewPattern()
+        }
+        popup.show()
+        popup.listView?.setSelection((presets.indexOf(selectedPattern) - 2).coerceAtLeast(0))
+    }
+
+    /** Plays the selected pattern with the checked outputs and animates a playhead over it. */
+    private fun previewPattern() {
+        previewAnimator?.cancel()
+        val preset = selectedPattern
+        previewManager.playPattern(preset.pattern, cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt())
+
+        val view = selectedPatternRow.findViewById<PatternView>(R.id.patternView)
+        previewAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = preset.totalMs
+            interpolator = LinearInterpolator()
+            addUpdateListener { view.progress = it.animatedValue as Float }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) { view.progress = -1f }
+            })
+            start()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        previewAnimator?.cancel()
+        previewManager.stop()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        previewManager.release()
     }
 
     private fun showTimePicker(currentTime: String, onTimeSelected: (String) -> Unit) {
