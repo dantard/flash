@@ -25,6 +25,7 @@ class FlashConfigAdapter(
         val details: View = view.findViewById(R.id.details)
         val tvName: TextView = view.findViewById(R.id.tvAppName)
         val tvFilter: TextView = view.findViewById(R.id.tvFilter)
+        val tvFrom: TextView = view.findViewById(R.id.tvFrom)
         val tvPattern: TextView = view.findViewById(R.id.tvPattern)
         val patternView: PatternView = view.findViewById(R.id.patternView)
         val chipGroup: ChipGroup = view.findViewById(R.id.chipGroup)
@@ -42,16 +43,16 @@ class FlashConfigAdapter(
         val config = configs[position]
         holder.ivIcon.setImageDrawable(config.icon)
         holder.tvName.text = config.appName
-        fun quoted(s: String) = s.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-            .joinToString(" or ") { "“$it”" }
-        val from = quoted(config.fromFilter)
-        val words = quoted(config.filterText)
-        holder.tvFilter.text = when {
-            from.isEmpty() && words.isEmpty() -> "All messages"
-            from.isEmpty() -> "Containing $words"
-            words.isEmpty() -> "From $from"
-            else -> "From $from, containing $words"
-        }
+        // Who and what: set values in full colour, "any" placeholders dimmed.
+        val strong = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurface)
+        val weak = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurfaceVariant)
+        fun items(s: String) = s.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val from = items(config.fromFilter)
+        val words = items(config.filterText)
+        holder.tvFrom.text = if (from.isEmpty()) "Anyone" else from.joinToString(", ")
+        holder.tvFrom.setTextColor(if (from.isEmpty()) weak else strong)
+        holder.tvFilter.text = if (words.isEmpty()) "Any message" else words.joinToString(" or ") { "“$it”" }
+        holder.tvFilter.setTextColor(if (words.isEmpty()) weak else strong)
 
         holder.tvPattern.text = PatternPresets.nameFor(config.pattern)
         val timings = PatternPresets.parse(config.pattern)
