@@ -92,13 +92,18 @@ class MainActivity : AppCompatActivity() {
         }, { config ->
             openConfigEditor(config.packageName, config.id)
         })
-        header = StatusHeaderAdapter(
-            onToggle = { enabled ->
-                AlertState.setPaused(this, !enabled)
-                refreshHeader()
-            },
-            onScreenOffOnly = { AlertState.setScreenOffOnly(this, it) }
-        )
+        header = StatusHeaderAdapter { enabled ->
+            AlertState.setPaused(this, !enabled)
+            refreshHeader()
+        }
+
+        val toolbar = findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)
+        toolbar.inflateMenu(R.menu.menu_main)
+        toolbar.setOnMenuItemClickListener { item ->
+            if (item.itemId == R.id.action_settings) {
+                startActivity(Intent(this, SettingsActivity::class.java)); true
+            } else false
+        }
         rvConfigs.adapter = ConcatAdapter(header, adapter)
 
         fabAdd.setOnClickListener {
@@ -122,24 +127,19 @@ class MainActivity : AppCompatActivity() {
      * One prompt per session, so returning from Settings doesn't nag.
      */
     private fun checkSetup() {
-        if (isNotificationServiceEnabled()) {
+        if (Permissions.hasNotificationAccess(this)) {
             // Make sure the listener is actually bound (it can be dropped after updates / kills).
             NotificationListenerService.requestRebind(ComponentName(this, FlashNotificationService::class.java))
         }
         if (promptShownThisSession) return
 
-        if (!isNotificationServiceEnabled()) {
+        if (!Permissions.hasNotificationAccess(this)) {
             promptShownThisSession = true
             showNotificationPermissionDialog()
-        } else if (!isIgnoringBatteryOptimizations()) {
+        } else if (!Permissions.isBatteryUnrestricted(this)) {
             promptShownThisSession = true
             showBatteryOptimizationDialog()
         }
-    }
-
-    private fun isIgnoringBatteryOptimizations(): Boolean {
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        return pm.isIgnoringBatteryOptimizations(packageName)
     }
 
     @SuppressLint("BatteryLife")
@@ -156,21 +156,6 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Not now", null)
             .show()
-    }
-
-    private fun isNotificationServiceEnabled(): Boolean {
-        val pkgName = packageName
-        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-        if (flat != null && flat.isNotEmpty()) {
-            val names = flat.split(":")
-            for (name in names) {
-                val cn = ComponentName.unflattenFromString(name)
-                if (cn != null && cn.packageName == pkgName) {
-                    return true
-                }
-            }
-        }
-        return false
     }
 
     private fun showNotificationPermissionDialog() {

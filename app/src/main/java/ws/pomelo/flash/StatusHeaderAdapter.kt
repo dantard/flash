@@ -14,8 +14,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 
 /** First row of the main list: the global on/off status card, plus the list label / empty state. */
 class StatusHeaderAdapter(
-    private val onToggle: (enabled: Boolean) -> Unit,
-    private val onScreenOffOnly: (Boolean) -> Unit
+    private val onToggle: (enabled: Boolean) -> Unit
 ) : RecyclerView.Adapter<StatusHeaderAdapter.VH>() {
 
     private var paused = false
@@ -30,7 +29,6 @@ class StatusHeaderAdapter(
         val title: TextView = view.findViewById(R.id.statusTitle)
         val subtitle: TextView = view.findViewById(R.id.statusSubtitle)
         val switch: MaterialSwitch = view.findViewById(R.id.statusSwitch)
-        val screenOff: MaterialSwitch = view.findViewById(R.id.swScreenOffOnly)
         val listLabel: View = view.findViewById(R.id.listLabel)
         val emptyState: View = view.findViewById(R.id.emptyState)
     }
@@ -74,19 +72,12 @@ class StatusHeaderAdapter(
             appCount == 0 -> "Add an app to get started"
             activeCount == 1 -> "Watching 1 app"
             else -> "Watching $activeCount of $appCount apps"
-        }
+        } + if (!paused && screenOffOnly) " · screen off only" else ""
 
         h.switch.setOnCheckedChangeListener(null)
         h.switch.isChecked = !paused
         h.switch.setOnCheckedChangeListener { _, checked -> onToggle(checked) }
         h.card.setOnClickListener { h.switch.toggle() }
-
-        h.screenOff.setOnCheckedChangeListener(null)
-        h.screenOff.isChecked = screenOffOnly
-        h.screenOff.setOnCheckedChangeListener { _, checked ->
-            screenOffOnly = checked
-            onScreenOffOnly(checked)
-        }
 
         h.listLabel.visibility = if (appCount > 0) View.VISIBLE else View.GONE
         h.emptyState.visibility = if (appCount == 0) View.VISIBLE else View.GONE
