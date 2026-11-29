@@ -1,18 +1,20 @@
 package ws.pomelo.flash
 
-import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
+import android.service.notification.NotificationListenerService
 import android.provider.Settings
 import android.view.ViewGroup
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
@@ -30,13 +32,7 @@ class MainActivity : AppCompatActivity() {
     private val configs = mutableListOf<FlashConfig>()
     private lateinit var emptyState: View
 
-    private val requestPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted: Boolean ->
-        if (isGranted) {
-            // Permission granted
-        }
-    }
+    private var promptShownThisSession = false
 
     private val startAppPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -103,17 +99,54 @@ class MainActivity : AppCompatActivity() {
         }
 
         loadConfigs()
-        checkPermissions()
     }
 
-    private fun checkPermissions() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissionLauncher.launch(Manifest.permission.CAMERA)
+    override fun onResume() {
+        super.onResume()
+        checkSetup()
+    }
+
+    /**
+     * 1. Notification access is required for anything to work.
+     * 2. Battery optimisation (very aggressive on Samsung) kills the listener in the background,
+     *    so ask to be exempted.
+     * One prompt per session, so returning from Settings doesn't nag.
+     */
+    private fun checkSetup() {
+        if (isNotificationServiceEnabled()) {
+            // Make sure the listener is actually bound (it can be dropped after updates / kills).
+            NotificationListenerService.requestRebind(ComponentName(this, FlashNotificationService::class.java))
         }
+        if (promptShownThisSession) return
 
         if (!isNotificationServiceEnabled()) {
+            promptShownThisSession = true
             showNotificationPermissionDialog()
+        } else if (!isIgnoringBatteryOptimizations()) {
+            promptShownThisSession = true
+            showBatteryOptimizationDialog()
         }
+    }
+
+    private fun isIgnoringBatteryOptimizations(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun showBatteryOptimizationDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Keep alerts working")
+            .setMessage("Android may stop this app in the background to save battery, and alerts will silently stop. Allow it to run unrestricted?")
+            .setPositiveButton("Allow") { _, _ ->
+                try {
+                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                } catch (e: Exception) {
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+            }
+            .setNegativeButton("Not now", null)
+            .show()
     }
 
     private fun isNotificationServiceEnabled(): Boolean {

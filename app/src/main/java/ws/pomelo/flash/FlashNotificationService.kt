@@ -1,7 +1,10 @@
 package ws.pomelo.flash
 
 import android.app.Notification
+import android.content.ComponentName
 import android.content.Context
+import android.os.SystemClock
+import android.util.Log
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import java.util.*
@@ -9,21 +12,62 @@ import java.util.*
 class FlashNotificationService : NotificationListenerService() {
     private lateinit var flashManager: FlashManager
 
+    /** Last content seen per notification key, to ignore re-posts/updates of the same message. */
+    private val seenContent = HashMap<String, String>()
+    /** Last time each package triggered an alert, to collapse bursts (e.g. message + summary). */
+    private val lastAlertAt = HashMap<String, Long>()
+
     override fun onCreate() {
         super.onCreate()
         flashManager = FlashManager(this)
     }
 
+    override fun onDestroy() {
+        flashManager.release()
+        super.onDestroy()
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        // The system (or aggressive battery management) unbound us: ask to be bound again.
+        Log.w(TAG, "Listener disconnected, requesting rebind")
+        requestRebind(ComponentName(this, FlashNotificationService::class.java))
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        seenContent.remove(sbn.key)
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
+        if (pkg == packageName) return
+        val n = sbn.notification
+        // Group summaries ("3 new messages") accompany the real notification: skip them.
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        // Ongoing ones (music, calls in progress, downloads) are not new messages.
+        if (sbn.isOngoing) return
         val prefs = getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
         val configIds = prefs.getStringSet("config_ids", emptySet()) ?: emptySet()
 
         // Get notification content for filtering
         val extras = sbn.notification.extras
-        val title = extras.getString(Notification.EXTRA_TITLE, "") ?: ""
-        val text = extras.getCharSequence(Notification.EXTRA_TEXT, "").toString()
-        val fullContent = "$title $text".lowercase()
+        // Titles are often styled (SpannableString), so read them as CharSequence, not String.
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString() ?: ""
+        // Grouped chats keep the individual messages in EXTRA_TEXT_LINES / EXTRA_MESSAGES.
+        val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString(" ") ?: ""
+        @Suppress("DEPRECATION")
+        val messages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            ?.mapNotNull { (it as? android.os.Bundle)?.getCharSequence("text")?.toString() }
+            ?.joinToString(" ") ?: ""
+        val fullContent = "$title $text $bigText $lines $messages".lowercase()
+
+        // Same notification re-posted with the same content (updates, re-sorts): not a new message.
+        val contentKey = "$title|$text"
+        if (seenContent[sbn.key] == contentKey) return
+        if (seenContent.size > 500) seenContent.clear()
+        seenContent[sbn.key] = contentKey
 
         val packageConfigs = mutableListOf<FlashConfigData>()
 
@@ -54,6 +98,12 @@ class FlashNotificationService : NotificationListenerService() {
 
         matchedConfig?.let {
             if (isCurrentTimeInRange(it.start, it.end)) {
+                val now = SystemClock.elapsedRealtime()
+                if (now - (lastAlertAt[pkg] ?: 0L) < DEBOUNCE_MS) {
+                    Log.d(TAG, "Debounced alert for $pkg")
+                    return
+                }
+                lastAlertAt[pkg] = now
                 flashManager.playPattern(it.pattern, it.useFlash, it.useVibration, it.useSound, it.toneHz)
             }
         }
@@ -90,4 +140,9 @@ class FlashNotificationService : NotificationListenerService() {
         val useSound: Boolean,
         val toneHz: Int
     )
+
+    companion object {
+        private const val TAG = "FlashNotification"
+        private const val DEBOUNCE_MS = 3000L
+    }
 }

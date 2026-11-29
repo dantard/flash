@@ -6,6 +6,8 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationAttributes
@@ -44,7 +46,36 @@ class FlashManager(private val context: Context) {
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
 
-    private var cameraId: String? = try { cameraManager.cameraIdList.getOrNull(0) } catch (e: Exception) { null }
+    private var cameraId: String? = try {
+        // Prefer a camera that actually has a flash unit (usually the back one).
+        cameraManager.cameraIdList.firstOrNull { id ->
+            cameraManager.getCameraCharacteristics(id)
+                .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        }
+    } catch (e: Exception) { null }
+
+    // Torch state as reported by the system, so we never override someone else's use of it.
+    @Volatile private var torchOn = false
+    @Volatile private var torchAvailable = true          // false while another app holds the camera
+    @Volatile private var lastOwnTorchChange = 0L        // when we last switched it ourselves
+    @Volatile private var currentRunUsesFlash = false
+
+    private val torchCallback = object : CameraManager.TorchCallback() {
+        override fun onTorchModeChanged(id: String, enabled: Boolean) {
+            if (id == cameraId) { torchOn = enabled; torchAvailable = true }
+        }
+        override fun onTorchModeUnavailable(id: String) {
+            if (id == cameraId) torchAvailable = false
+        }
+    }
+
+    init {
+        try {
+            cameraManager.registerTorchCallback(torchCallback, Handler(Looper.getMainLooper()))
+        } catch (e: Exception) {
+            Log.e(TAG, "Cannot register torch callback", e)
+        }
+    }
 
     private val job = SupervisorJob()
     private val scope = CoroutineScope(Dispatchers.Default + job)
@@ -60,12 +91,24 @@ class FlashManager(private val context: Context) {
         Log.d(TAG, "playPattern: $pattern, flash=$useFlash, vib=$useVibration, sound=$useSound, tone=${toneHz}Hz")
         val timings = pattern.split(",").mapNotNull { it.trim().toLongOrNull() }.filter { it > 0 }
         if (timings.isEmpty()) return
-        val id = if (useFlash) cameraId else null
         val totalMs = timings.sum().coerceAtMost(MAX_PATTERN_MS)
 
         synchronized(this) {
-            activeJob?.cancel()
+            val previous = activeJob
+            val interrupting = previous?.isActive == true
+            // Leave the torch alone if the camera is in use or the user switched the torch on.
+            // When interrupting our own pattern the torch may be on because of us, so keep that decision.
+            val flashAllowed = useFlash && cameraId != null &&
+                if (interrupting) currentRunUsesFlash else torchAvailable && !isTorchOnByOthers()
+            if (useFlash && !flashAllowed) Log.d(TAG, "Torch busy (camera in use or torch on): skipping flash")
+            currentRunUsesFlash = flashAllowed
+            val id = if (flashAllowed) cameraId else null
+
+            previous?.cancel()
             activeJob = scope.launch {
+                // Let the previous run clean up (torch off, vibration cancel) before we start,
+                // otherwise its cleanup could cut into this run.
+                previous?.join()
                 val wakeLock = try {
                     powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FlashNotify::Lock")
                 } catch (e: Exception) { null }
@@ -122,9 +165,15 @@ class FlashManager(private val context: Context) {
 
     fun release() {
         job.cancel()
+        try { cameraManager.unregisterTorchCallback(torchCallback) } catch (e: Exception) {}
     }
 
+    /** Torch is on and it wasn't us (our own changes are reported back with a small delay). */
+    private fun isTorchOnByOthers(): Boolean =
+        torchOn && SystemClock.elapsedRealtime() - lastOwnTorchChange > 1000
+
     private fun setTorch(id: String, on: Boolean) {
+        lastOwnTorchChange = SystemClock.elapsedRealtime()
         try { cameraManager.setTorchMode(id, on) } catch (e: Exception) {
             Log.e(TAG, "Torch error", e)
         }

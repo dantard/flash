@@ -52,10 +52,15 @@ class AppPickerActivity : AppCompatActivity() {
     }
 
     private fun getInstalledApps(): List<AppInfo> {
+        // Launcher apps are visible thanks to the <queries> entry in the manifest,
+        // so QUERY_ALL_PACKAGES isn't needed.
         val pm = packageManager
-        return pm.getInstalledApplications(0)
-            .filter { pm.getLaunchIntentForPackage(it.packageName) != null }
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(launcherIntent, 0)
+            .map { it.activityInfo.applicationInfo }
+            .distinctBy { it.packageName }
+            .filter { it.packageName != packageName }
             .map { AppInfo(it.loadLabel(pm).toString(), it.packageName, it.loadIcon(pm)) }
-            .sortedBy { it.name }
+            .sortedBy { it.name.lowercase() }
     }
 }
