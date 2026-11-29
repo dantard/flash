@@ -7,8 +7,13 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
-class AppAdapter(private val apps: List<AppInfo>, private val onClick: (AppInfo) -> Unit) :
+class AppAdapter(private var apps: List<AppInfo>, private val onClick: (AppInfo) -> Unit) :
     RecyclerView.Adapter<AppAdapter.AppViewHolder>() {
+
+    fun submit(newApps: List<AppInfo>) {
+        apps = newApps
+        notifyDataSetChanged()
+    }
 
     class AppViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         // Now using your custom IDs from item_app.xml

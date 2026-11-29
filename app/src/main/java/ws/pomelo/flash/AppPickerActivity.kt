@@ -4,7 +4,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
+import androidx.core.widget.doAfterTextChanged
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
@@ -39,17 +42,44 @@ class AppPickerActivity : AppCompatActivity() {
             insets
         }
 
-        val apps = getInstalledApps()
+        val progress = findViewById<View>(R.id.progress)
+        val noResults = findViewById<View>(R.id.tvNoResults)
+        val etSearch = findViewById<EditText>(R.id.etSearch)
 
-        rv.layoutManager = LinearLayoutManager(this)
-        rv.adapter = AppAdapter(apps) { selectedApp ->
-            // Prepare the result to send back
+        val adapter = AppAdapter(emptyList()) { selectedApp ->
             val resultIntent = Intent()
             resultIntent.putExtra("PACKAGE_NAME", selectedApp.packageName)
             setResult(Activity.RESULT_OK, resultIntent)
-            finish() // Close this activity
+            finish()
         }
+        rv.layoutManager = LinearLayoutManager(this)
+        rv.adapter = adapter
+
+        fun applyFilter() {
+            // Name or package, ignoring case and accents ("ajustes" finds "Ajustes", "whats" finds WhatsApp).
+            val q = FilterMatcher.normalize(etSearch.text.toString().trim())
+            val shown = if (q.isEmpty()) allApps else allApps.filter {
+                FilterMatcher.normalize(it.name).contains(q) || it.packageName.lowercase().contains(q)
+            }
+            adapter.submit(shown)
+            rv.scrollToPosition(0)
+            noResults.visibility = if (shown.isEmpty() && allApps.isNotEmpty()) View.VISIBLE else View.GONE
+        }
+        etSearch.doAfterTextChanged { applyFilter() }
+
+        // Loading labels and icons of every app takes a moment: do it off the main thread.
+        Thread {
+            val apps = getInstalledApps()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                allApps = apps
+                progress.visibility = View.GONE
+                applyFilter()
+            }
+        }.start()
     }
+
+    private var allApps: List<AppInfo> = emptyList()
 
     private fun getInstalledApps(): List<AppInfo> {
         // Launcher apps are visible thanks to the <queries> entry in the manifest,

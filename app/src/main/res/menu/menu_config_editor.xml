@@ -7,6 +7,10 @@
         android:title="Delete"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/action_duplicate"
+        android:title="Duplicate"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_save"
         android:icon="@drawable/ic_check"
         android:title="Save"

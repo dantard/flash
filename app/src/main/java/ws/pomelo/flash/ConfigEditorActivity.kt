@@ -233,6 +233,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_config_editor, menu)
         menu.findItem(R.id.action_delete)?.isVisible = configId != null
+        menu.findItem(R.id.action_duplicate)?.isVisible = configId != null
         return true
     }
 
@@ -246,8 +247,23 @@ class ConfigEditorActivity : AppCompatActivity() {
                 deleteConfig()
                 true
             }
+            R.id.action_duplicate -> {
+                duplicateConfig()
+                true
+            }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    /**
+     * Turns this screen into a new, unsaved alert pre-filled with the current values.
+     * The original stays as it was last saved; saving creates the copy.
+     */
+    private fun duplicateConfig() {
+        configId = null
+        supportActionBar?.title = "Copy of alert"
+        invalidateOptionsMenu()
+        Snackbar.make(findViewById(R.id.editor_root), "Editing a copy: change what you need and save", Snackbar.LENGTH_LONG).show()
     }
 
     private fun contactName(uri: Uri): String? = try {
