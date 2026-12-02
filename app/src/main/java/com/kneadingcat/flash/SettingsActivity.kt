@@ -76,6 +76,15 @@ class SettingsActivity : AppCompatActivity() {
         swFace.setOnCheckedChangeListener { _, checked -> AlertState.setFaceDownOnly(this, checked) }
         rowFaceDown.setOnClickListener { swFace.toggle() }
 
+        // List: compact cards
+        val rowCompact = findViewById<View>(R.id.rowCompactList)
+        setRow(rowCompact, R.drawable.ic_view_agenda, getString(R.string.set_compact_list), getString(R.string.set_compact_list_sum))
+        val swCompact = rowCompact.findViewById<MaterialSwitch>(R.id.rowSwitch)
+        swCompact.visibility = View.VISIBLE
+        swCompact.isChecked = AlertState.isCompactList(this)
+        swCompact.setOnCheckedChangeListener { _, checked -> AlertState.setCompactList(this, checked) }
+        rowCompact.setOnClickListener { swCompact.toggle() }
+
         setupFlashAndSound()
 
         rowNotif.setOnClickListener { open(Permissions.notificationAccessIntent()) }

@@ -22,6 +22,10 @@ object AlertState {
     fun beepVolumePct(context: Context): Int = prefs(context).getInt("beep_volume_pct", 80)
     fun setBeepVolumePct(context: Context, v: Int) = prefs(context).edit().putInt("beep_volume_pct", v).apply()
 
+    /** Main list shows only each alert's name and switch (see [CardFields]). */
+    fun isCompactList(context: Context): Boolean = prefs(context).getBoolean("compact_list", false)
+    fun setCompactList(context: Context, v: Boolean) = prefs(context).edit().putBoolean("compact_list", v).apply()
+
     /** Alert only when the phone lies face down (checked only when a notification arrives). */
     fun isFaceDownOnly(context: Context): Boolean = prefs(context).getBoolean("face_down_only", false)
     fun setFaceDownOnly(context: Context, v: Boolean) = prefs(context).edit().putBoolean("face_down_only", v).apply()

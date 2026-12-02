@@ -184,8 +184,8 @@ class FlashNotificationService : NotificationListenerService() {
             AlertHistory.Entry(if (m.time > 0) m.time else postedAt, who, m.text)
         })
 
-        // Silent config (no flash, vibration or sound): only logged above.
-        if (!config.useFlash && !config.useVibration && !config.useSound) return
+        // Silent config (no flash, vibration, sound or reading): only logged above.
+        if (!config.useFlash && !config.useVibration && !config.useSound && !config.readMessage) return
         // A ringing call's alert has priority (a message would cut its loop).
         if (ringingCallKey != null) return
 
@@ -205,7 +205,13 @@ class FlashNotificationService : NotificationListenerService() {
             sender != null -> sender
             else -> title.ifEmpty { appLabel(pkg) }
         }
-        playIfPositionAllows(config, name)
+        // Read aloud after the alert: the new message(s), not older ones re-posted with them.
+        // Who sent it goes first, unless the sound already said the name.
+        val readText = if (config.readMessage)
+            fresh.joinToString(". ") { it.text.trim() }.take(MAX_READ_CHARS).ifBlank { null }
+                ?.let { if (config.useSound && config.speakName) it else getString(R.string.read_with_name, name, it) }
+        else null
+        playIfPositionAllows(config, name, readText)
 
         if (config.repeatMinutes > 0) {
             repeats[sbn.key] = Repeat(config, name)
@@ -224,16 +230,16 @@ class FlashNotificationService : NotificationListenerService() {
      * With "only when face down" on, read the orientation now (sensor on for a moment, then off)
      * and alert only if the phone is lying screen-down. Otherwise alert straight away.
      */
-    private fun playIfPositionAllows(c: FlashConfigData, name: String) {
-        if (!AlertState.isFaceDownOnly(this)) return play(c, name)
+    private fun playIfPositionAllows(c: FlashConfigData, name: String, readText: String? = null) {
+        if (!AlertState.isFaceDownOnly(this)) return play(c, name, readText)
         faceDownDetector.check { faceDown ->
-            if (faceDown) play(c, name) else Log.d(TAG, "Not face down: skipping alert")
+            if (faceDown) play(c, name, readText) else Log.d(TAG, "Not face down: skipping alert")
         }
     }
 
-    private fun play(c: FlashConfigData, name: String) {
+    private fun play(c: FlashConfigData, name: String, readText: String? = null) {
         flashManager.playPattern(c.pattern, c.useFlash, c.useVibration, c.useSound, c.toneHz, c.soundUri,
-            if (c.speakName) name else null)
+            if (c.speakName) name else null, readText)
     }
 
     /**
@@ -529,7 +535,9 @@ class FlashNotificationService : NotificationListenerService() {
         /** Calls: repeat "Alert with" while ringing (else play once). */
         val callRepeat: Boolean,
         /** Messages written in a group count (else only private chats). */
-        val groupMessages: Boolean
+        val groupMessages: Boolean,
+        /** Read the new message(s) aloud after the alert. */
+        val readMessage: Boolean
     ) {
         companion object {
             fun load(prefs: android.content.SharedPreferences, id: String) = FlashConfigData(
@@ -547,7 +555,8 @@ class FlashNotificationService : NotificationListenerService() {
                 speakName = prefs.getBoolean("${id}_speak_name", false),
                 repeatMinutes = prefs.getInt("${id}_repeat_min", 0),
                 callRepeat = prefs.getBoolean("${id}_call_repeat", true),
-                groupMessages = prefs.getBoolean("${id}_group_msgs", true)
+                groupMessages = prefs.getBoolean("${id}_group_msgs", true),
+                readMessage = prefs.getBoolean("${id}_read_message", false)
             )
         }
     }
@@ -564,6 +573,8 @@ class FlashNotificationService : NotificationListenerService() {
         // Notification.EXTRA_IS_GROUP_CONVERSATION (API 28), as a literal for older SDKs.
         private const val EXTRA_IS_GROUP_CONVERSATION = "android.isGroupConversation"
         private const val CALL_ROUND_GAP_MS = 300L
+        /** Longest text read aloud (a long message is cut). */
+        private const val MAX_READ_CHARS = 400
         private val BIDI_MARKS = Regex("[\u200E\u200F\u202A-\u202E\u2066-\u2069]")
         private val MESSAGE_COUNT = Regex("\\s*\\(\\d+\\s+\\p{L}+\\)\\s*$")
         /** Packages that post the ringing notification for ordinary phone calls on behalf of the dialer. */

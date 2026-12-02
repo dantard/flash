@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        adapter.setFields(CardFields.from(this)) // settings may have changed it
         refreshHeader() // the tile may have changed it
         checkSetup()
     }
@@ -211,7 +212,8 @@ class MainActivity : AppCompatActivity() {
             val speakName = prefs.getBoolean("${id}_speak_name", false)
 
             configs.add(FlashConfig(id, apps, callApps, pattern, filterText, fromFilter, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes, soundUri, speakName,
-                prefs.getString("${id}_nickname", "") ?: ""))
+                prefs.getString("${id}_nickname", "") ?: "",
+                prefs.getBoolean("${id}_read_message", false)))
         }
         // By person; "anyone" alerts after, ordered by their first app.
         configs.sortWith(compareBy<FlashConfig> { it.nickname.isEmpty() && it.senders.isEmpty() }
@@ -300,7 +302,7 @@ class MainActivity : AppCompatActivity() {
         ids.remove(id)
         prefs.edit().apply {
             putStringSet("config_ids", ids)
-            listOf("package", "packages", "call_packages", "call_repeat", "group_msgs", "nickname", "filter", "from", "pattern", "start_time", "end_time", "enabled",
+            listOf("package", "packages", "call_packages", "call_repeat", "group_msgs", "read_message", "nickname", "filter", "from", "pattern", "start_time", "end_time", "enabled",
                 "use_flash", "use_vibration", "use_sound", "tone_hz", "sound_uri", "speak_name",
                 "screen_off_only", "repeat_min").forEach { remove("${id}_$it") }
             apply()

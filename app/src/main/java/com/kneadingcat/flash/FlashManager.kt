@@ -126,15 +126,15 @@ class FlashManager(private val context: Context) {
         return engine
     }
 
-    /** Says [text] and waits until it has been spoken (max [MAX_TONE_MS]). */
-    private suspend fun speak(text: String) {
+    /** Says [text] and waits until it has been spoken (max [maxMs]). */
+    private suspend fun speak(text: String, maxMs: Long = MAX_TONE_MS) {
         val engine = ttsEngine() ?: run { Log.w(TAG, "No text-to-speech engine"); return }
         val id = "flash-" + SystemClock.elapsedRealtime()
         val done = CompletableDeferred<Unit>()
         synchronized(utteranceDone) { utteranceDone[id] = done }
         try {
             engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
-            withTimeoutOrNull(MAX_TONE_MS) { done.await() }
+            withTimeoutOrNull(maxMs) { done.await() }
         } finally {
             synchronized(utteranceDone) { utteranceDone.remove(id) }
             if (!done.isCompleted) try { engine.stop() } catch (e: Exception) {}
@@ -153,6 +153,8 @@ class FlashManager(private val context: Context) {
         toneHz: Int = DEFAULT_TONE_HZ,
         soundUri: String? = null,
         speakText: String? = null,
+        /** Read aloud once the alert has finished (the message itself), whatever the outputs. */
+        readAfter: String? = null,
         /** Called (on a background thread) when the round finishes on its own; not when stopped or superseded. */
         onDone: (() -> Unit)? = null
     ) {
@@ -186,7 +188,7 @@ class FlashManager(private val context: Context) {
                 var savedAlarmVolume: Int? = null
 
                 try {
-                    wakeLock?.acquire(totalMs + MAX_TONE_MS + 5000)
+                    wakeLock?.acquire(totalMs + MAX_TONE_MS + 5000 + (if (readAfter != null) MAX_READ_MS else 0))
 
                     // Prepare everything before starting, so the start is simultaneous.
                     // Sound: a notification tone (plays once, can't follow the pattern) or the beep.
@@ -198,7 +200,7 @@ class FlashManager(private val context: Context) {
                         (AlertState.torchStrengthPct(context) * maxTorchLevel / 100f).roundToInt().coerceIn(1, maxTorchLevel)
                     else 0
                     // Own sound volume: temporarily set the alarm stream, restored in finally.
-                    if ((track != null || player != null || say != null) && AlertState.isBeepVolumeCustom(context)) {
+                    if ((track != null || player != null || say != null || readAfter != null) && AlertState.isBeepVolumeCustom(context)) {
                         try {
                             val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
                             val target = (AlertState.beepVolumePct(context) * max / 100f).roundToInt().coerceIn(1, max)
@@ -233,6 +235,7 @@ class FlashManager(private val context: Context) {
                     val remaining = start + maxOf(totalMs, soundMs) + 50 - SystemClock.elapsedRealtime()
                     if (remaining > 0) delay(remaining)
                     speech?.join()
+                    readAfter?.takeIf { it.isNotBlank() }?.let { speak(it, MAX_READ_MS) }
                     onDone?.invoke()
                 } catch (e: CancellationException) {
                     // superseded by a newer pattern
@@ -374,6 +377,8 @@ class FlashManager(private val context: Context) {
         private const val AMPLITUDE = Short.MAX_VALUE * 0.8
         private const val MAX_PATTERN_MS = 25_000L
         private const val MAX_TONE_MS = 10_000L
+        /** Longest message read aloud. */
+        const val MAX_READ_MS = 60_000L
         private const val TTS_INIT_TIMEOUT_MS = 3_000L
     }
 }

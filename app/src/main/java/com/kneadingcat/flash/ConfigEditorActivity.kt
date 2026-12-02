@@ -59,6 +59,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     private lateinit var btnPhonePermission: Button
     private lateinit var cbCallRepeat: CompoundButton
     private lateinit var cbGroupMessages: CompoundButton
+    private lateinit var cbReadMessage: CompoundButton
     /** Asked once per editor session, when the phone app is added to Calls. */
     private var phonePermissionAsked = false
 
@@ -173,6 +174,7 @@ class ConfigEditorActivity : AppCompatActivity() {
         btnPhonePermission = findViewById(R.id.btnPhonePermission)
         cbCallRepeat = findViewById(R.id.cbCallRepeat)
         cbGroupMessages = findViewById(R.id.cbGroupMessages)
+        cbReadMessage = findViewById(R.id.cbReadMessage)
         btnPhonePermission.setOnClickListener { askPhonePermission(fromButton = true) }
         etNickname = findViewById(R.id.etNickname)
         etFilter = findViewById(R.id.etFilter)
@@ -211,6 +213,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             callApps.addAll(FlashConfig.callPackages(prefs, configId!!).filter { appLabel(it) != null })
             cbCallRepeat.isChecked = prefs.getBoolean("${configId}_call_repeat", true)
             cbGroupMessages.isChecked = prefs.getBoolean("${configId}_group_msgs", true)
+            cbReadMessage.isChecked = prefs.getBoolean("${configId}_read_message", false)
             etNickname.setText(prefs.getString("${configId}_nickname", ""))
             etFilter.setText(prefs.getString("${configId}_filter", ""))
             etFrom.setText(prefs.getString("${configId}_from", ""))
@@ -290,6 +293,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     private fun renderAppChips() {
         renderAppChips(appChips, apps, pickApps, R.string.picker_title)
         tvAppsHelper.setText(if (apps.isEmpty()) R.string.apps_helper_none else R.string.apps_helper)
+        cbReadMessage.visibility = if (apps.isEmpty()) View.GONE else View.VISIBLE
         renderAppChips(callAppChips, callApps, pickCallApps, R.string.picker_title_calls)
         tvCallAppsHelper.setText(if (callApps.isEmpty()) R.string.call_apps_helper_none else R.string.call_apps_helper)
         cbCallRepeat.visibility = if (callApps.isEmpty()) View.GONE else View.VISIBLE
@@ -367,7 +371,7 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     /** Everything the user can edit, to detect unsaved changes. */
     private fun currentState(): String = listOf(
-        etNickname.text.toString(), apps.joinToString(","), callApps.joinToString(","), cbCallRepeat.isChecked, cbGroupMessages.isChecked, etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
+        etNickname.text.toString(), apps.joinToString(","), callApps.joinToString(","), cbCallRepeat.isChecked, cbGroupMessages.isChecked, cbReadMessage.isChecked, etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
         cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(), soundUri,
         speakName, repeatMinutes
     ).joinToString("|")
@@ -407,6 +411,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             putString("${id}_call_packages", callApps.joinToString(","))
             putBoolean("${id}_call_repeat", cbCallRepeat.isChecked)
             putBoolean("${id}_group_msgs", cbGroupMessages.isChecked)
+            putBoolean("${id}_read_message", cbReadMessage.isChecked)
             putString("${id}_nickname", etNickname.text.toString().trim())
             putString("${id}_filter", filter)
             putString("${id}_from", etFrom.text.toString().trim())

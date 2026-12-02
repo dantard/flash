@@ -167,6 +167,14 @@
                         android:text="@string/apps_helper"
                         android:textAppearance="?attr/textAppearanceBodySmall"
                         android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <!-- Text to speech of the new message(s), after the alert -->
+                    <com.google.android.material.checkbox.MaterialCheckBox
+                        android:id="@+id/cbReadMessage"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/read_message" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

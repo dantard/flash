@@ -180,6 +180,12 @@
     <string name="phone_permission_denied">Without this permission, ordinary phone calls won\'t trigger the alert</string>
     <string name="speak_in_group">%1$s in %2$s</string>
     <string name="group_messages">Include messages in groups</string>
+    <string name="read_message">Read the message aloud after the alert</string>
+    <string name="chip_read_message">Reads message</string>
+    <string name="read_with_name">%1$s: %2$s</string>
+    <string name="settings_list">List</string>
+    <string name="set_compact_list">Compact list</string>
+    <string name="set_compact_list_sum">Show only each alert\'s name and switch</string>
     <string name="section_calls">Calls</string>
     <string name="picker_title_calls">Choose call apps</string>
     <string name="apps_helper_none">No apps: messages don\'t trigger this alert</string>

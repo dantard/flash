@@ -25,6 +25,16 @@ class FlashConfigAdapter(
     val selected = LinkedHashSet<String>()
     val selectedConfigs: List<FlashConfig> get() = configs.filter { it.id in selected }
 
+    /** Which parts of each card are shown. */
+    private var fields = CardFields.FULL
+
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
+    fun setFields(value: CardFields) {
+        if (fields == value) return
+        fields = value
+        notifyDataSetChanged()
+    }
+
     /** Everything paused: cards are dimmed but stay fully usable. */
     private var paused = false
 
@@ -45,6 +55,17 @@ class FlashConfigAdapter(
         val msgAppIcons: android.widget.LinearLayout = view.findViewById(R.id.msgAppIcons)
         val tvMsgApps: TextView = view.findViewById(R.id.tvMsgApps)
         val rowCallApps: View = view.findViewById(R.id.rowCallApps)
+        val rowAppIconsLine: View = view.findViewById(R.id.rowAppIconsLine)
+        val rowSummaryLine: View = view.findViewById(R.id.rowSummaryLine)
+        val lineFilterGroup: View = view.findViewById(R.id.lineFilterGroup)
+        val lineFilterText: TextView = view.findViewById(R.id.lineFilterText)
+        val lineOutputIcons: android.widget.LinearLayout = view.findViewById(R.id.lineOutputIcons)
+        val lineTimeGroup: View = view.findViewById(R.id.lineTimeGroup)
+        val lineTimeText: TextView = view.findViewById(R.id.lineTimeText)
+        val lineMsgGroup: View = view.findViewById(R.id.lineMsgGroup)
+        val lineMsgIcons: android.widget.LinearLayout = view.findViewById(R.id.lineMsgIcons)
+        val lineCallGroup: View = view.findViewById(R.id.lineCallGroup)
+        val lineCallIcons: android.widget.LinearLayout = view.findViewById(R.id.lineCallIcons)
         val callAppIcons: android.widget.LinearLayout = view.findViewById(R.id.callAppIcons)
         val tvCallApps: TextView = view.findViewById(R.id.tvCallApps)
         val rowFilter: View = view.findViewById(R.id.rowFilter)
@@ -96,7 +117,7 @@ class FlashConfigAdapter(
         holder.chipGroup.removeAllViews()
         fun chip(text: String, icon: Int) = holder.chipGroup.addView(makeChip(holder.chipGroup, text, icon))
         // No output at all: the alert only logs its messages.
-        if (!config.useFlash && !config.useVibration && !config.useSound)
+        if (!config.useFlash && !config.useVibration && !config.useSound && !config.readMessage)
             chip(ctx.getString(R.string.chip_silent), R.drawable.ic_history)
         if (config.useFlash) chip(ctx.getString(R.string.flash), R.drawable.ic_flash)
         if (config.useVibration) chip(ctx.getString(R.string.chip_vibrate), R.drawable.ic_vibration)
@@ -105,6 +126,7 @@ class FlashConfigAdapter(
             else if (config.soundUri.isEmpty()) ctx.getString(R.string.chip_beep, config.toneHz) else soundTitle(ctx, config.soundUri),
             R.drawable.ic_volume
         )
+        if (config.readMessage && config.apps.isNotEmpty()) chip(ctx.getString(R.string.chip_read_message), R.drawable.ic_voice)
         // Active hours only when limited; all day is the default and goes unsaid.
         if (!(config.startTime == "00:00" && config.endTime == "23:59"))
             chip("${config.startTime}–${config.endTime}", R.drawable.ic_schedule)
@@ -125,8 +147,27 @@ class FlashConfigAdapter(
         }
         holder.itemView.setOnLongClickListener { toggleSelection(holder, config); true }
         holder.btnTest.setOnClickListener { onTest(config) }
+        applyFields(holder)
+        if (fields.appIconsLine) bindAppIconsLine(holder, config)
+        if (fields.summaryLine) bindSummaryLine(holder, config)
         bindSelection(holder, config)
         holder.itemView.alpha = if (paused) PAUSED_ALPHA else 1f
+    }
+
+    /** Hides what [fields] turns off (after binding, which may have shown it). */
+    private fun applyFields(holder: ViewHolder) {
+        fun hide(v: View, show: Boolean) { if (!show) v.visibility = View.GONE }
+        hide(holder.rowMsgApps, fields.apps)
+        hide(holder.rowCallApps, fields.apps)
+        hide(holder.filtersBlock, fields.filter)
+        holder.details.visibility = if (fields.details) View.VISIBLE else View.GONE
+        holder.btnTest.visibility = if (fields.testButton) View.VISIBLE else View.GONE
+        holder.rowAppIconsLine.visibility = if (fields.appIconsLine) View.VISIBLE else View.GONE
+        holder.tvName.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, fields.titleSp)
+        holder.rowSummaryLine.visibility = if (fields.summaryLine) View.VISIBLE else View.GONE
+        val d = holder.itemView.resources.displayMetrics.density
+        (holder.headerText.layoutParams as ViewGroup.MarginLayoutParams).marginStart =
+            ((if (fields.icon) 16 else 0) * d).toInt()
     }
 
     private fun toggleSelection(holder: ViewHolder, config: FlashConfig) {
@@ -147,6 +188,8 @@ class FlashConfigAdapter(
     private fun bindSelection(holder: ViewHolder, config: FlashConfig) {
         val isSelected = config.id in selected
         val card = holder.card
+        // Without the icon the check still appears while selected.
+        holder.ivIcon.visibility = if (fields.icon || isSelected) View.VISIBLE else View.GONE
         val d = card.resources.displayMetrics.density
         if (isSelected) {
             card.strokeColor = MaterialColors.getColor(card, androidx.appcompat.R.attr.colorPrimary)
@@ -174,13 +217,58 @@ class FlashConfigAdapter(
             MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnPrimaryContainer))
     }
 
-    /** One row (messages or calls): up to [MAX_APP_ICONS] small icons and the names; hidden if none. */
-    private fun bindApps(row: View, icons: android.widget.LinearLayout, names: TextView, apps: List<AlertApp>) {
-        row.visibility = if (apps.isEmpty()) View.GONE else View.VISIBLE
-        icons.removeAllViews()
-        val ctx = row.context
+    /** Compact line: bell + message app icons, phone + call app icons; each half hidden if empty. */
+    private fun bindAppIconsLine(holder: ViewHolder, config: FlashConfig) {
+        fun fill(group: View, icons: android.widget.LinearLayout, apps: List<AlertApp>) {
+            group.visibility = if (apps.isEmpty()) View.GONE else View.VISIBLE
+            addIcons(icons, apps, MAX_LINE_ICONS)
+        }
+        fill(holder.lineMsgGroup, holder.lineMsgIcons, config.apps)
+        fill(holder.lineCallGroup, holder.lineCallIcons, config.callApps)
+        holder.rowAppIconsLine.contentDescription = (config.apps + config.callApps).joinToString(", ") { it.name }
+    }
+
+    /** Compact line: 🔍 words, icons of what the alert does, 🕒 hours (only if not all day). */
+    private fun bindSummaryLine(holder: ViewHolder, config: FlashConfig) {
+        val ctx = holder.itemView.context
+        val words = FlashConfig.splitNames(config.filterText)
+        holder.lineFilterGroup.visibility = if (words.isEmpty()) View.GONE else View.VISIBLE
+        holder.lineFilterText.text = words.joinToString(", ")
+
+        // Same icons as the full card's chips, with their names for screen readers.
+        val outputs = mutableListOf<Pair<Int, String>>()
+        if (config.useFlash) outputs += R.drawable.ic_flash to ctx.getString(R.string.flash)
+        if (config.useVibration) outputs += R.drawable.ic_vibration to ctx.getString(R.string.chip_vibrate)
+        if (config.useSound) outputs += when {
+            config.speakName -> R.drawable.ic_voice to ctx.getString(R.string.chip_speak_name)
+            config.soundUri.isNotEmpty() -> R.drawable.ic_music_note to soundTitle(ctx, config.soundUri)
+            else -> R.drawable.ic_beep to ctx.getString(R.string.chip_beep, config.toneHz)
+        }
+        if (config.readMessage && config.apps.isNotEmpty()) outputs += R.drawable.ic_voice to ctx.getString(R.string.chip_read_message)
+        if (outputs.isEmpty()) outputs += R.drawable.ic_history to ctx.getString(R.string.chip_silent)
+        holder.lineOutputIcons.removeAllViews()
         val d = ctx.resources.displayMetrics.density
-        for (app in apps.take(MAX_APP_ICONS)) {
+        val tint = ColorStateList.valueOf(MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurfaceVariant))
+        for ((icon, label) in outputs.distinctBy { it.first }) {
+            holder.lineOutputIcons.addView(ImageView(ctx).apply {
+                setImageResource(icon)
+                imageTintList = tint
+                contentDescription = label
+                layoutParams = android.widget.LinearLayout.LayoutParams((16 * d).toInt(), (16 * d).toInt())
+                    .apply { marginEnd = (6 * d).toInt() }
+            })
+        }
+
+        val allDay = config.startTime == "00:00" && config.endTime == "23:59"
+        holder.lineTimeGroup.visibility = if (allDay) View.GONE else View.VISIBLE
+        holder.lineTimeText.text = "${config.startTime}–${config.endTime}"
+    }
+
+    private fun addIcons(icons: android.widget.LinearLayout, apps: List<AlertApp>, max: Int) {
+        icons.removeAllViews()
+        val ctx = icons.context
+        val d = ctx.resources.displayMetrics.density
+        for (app in apps.take(max)) {
             icons.addView(ImageView(ctx).apply {
                 setImageDrawable(app.icon)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -188,6 +276,12 @@ class FlashConfigAdapter(
                     .apply { marginEnd = (4 * d).toInt() }
             })
         }
+    }
+
+    /** One row (messages or calls): up to [MAX_APP_ICONS] small icons and the names; hidden if none. */
+    private fun bindApps(row: View, icons: android.widget.LinearLayout, names: TextView, apps: List<AlertApp>) {
+        row.visibility = if (apps.isEmpty()) View.GONE else View.VISIBLE
+        addIcons(icons, apps, MAX_APP_ICONS)
         names.text = apps.joinToString(", ") { it.name }
     }
 
@@ -243,6 +337,7 @@ class FlashConfigAdapter(
     companion object {
         private const val PAUSED_ALPHA = 0.5f
         private const val MAX_APP_ICONS = 4
+        private const val MAX_LINE_ICONS = 6
 
         /** The nickname, else who the alert is for ("Mom, Dad"), else "Anyone". */
         fun title(context: android.content.Context, config: FlashConfig): String =

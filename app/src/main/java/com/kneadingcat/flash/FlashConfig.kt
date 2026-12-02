@@ -28,7 +28,9 @@ data class FlashConfig(
     /** Sound = say the sender's name (text to speech) instead of the beep or tone. */
     var speakName: Boolean = false,
     /** Name shown in the list; empty = the contacts' names. */
-    var nickname: String = ""
+    var nickname: String = "",
+    /** Read the message aloud after the alert. */
+    var readMessage: Boolean = false
 ) {
     /** The pattern drives flash, vibration and the beep; a tone or the spoken name ignores it. */
     val usesPattern: Boolean get() = useFlash || useVibration || (useSound && soundUri.isEmpty() && !speakName)
