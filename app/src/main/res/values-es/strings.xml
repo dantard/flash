@@ -178,6 +178,8 @@
     <string name="section_messages">Mensajes</string>
     <string name="phone_permission_button">Permitir detectar llamadas</string>
     <string name="phone_permission_denied">Sin este permiso, las llamadas telefónicas normales no activarán el aviso</string>
+    <string name="speak_in_group">%1$s en %2$s</string>
+    <string name="group_messages">Incluir mensajes en grupos</string>
     <string name="section_calls">Llamadas</string>
     <string name="picker_title_calls">Elige apps de llamadas</string>
     <string name="apps_helper_none">Sin apps: los mensajes no activan este aviso</string>

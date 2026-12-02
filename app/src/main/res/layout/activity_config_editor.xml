@@ -80,6 +80,15 @@
                     android:maxLines="1" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <!-- Off: only private chats; their messages in groups are left to other alerts -->
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/cbGroupMessages"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:checked="true"
+                android:text="@string/group_messages" />
+
             <!-- Messages: which ones (filter) and from which apps -->
             <com.google.android.material.card.MaterialCardView
                 style="?attr/materialCardViewFilledStyle"

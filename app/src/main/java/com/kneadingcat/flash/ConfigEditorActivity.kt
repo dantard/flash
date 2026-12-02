@@ -58,6 +58,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     private lateinit var tvCallAppsHelper: TextView
     private lateinit var btnPhonePermission: Button
     private lateinit var cbCallRepeat: CompoundButton
+    private lateinit var cbGroupMessages: CompoundButton
     /** Asked once per editor session, when the phone app is added to Calls. */
     private var phonePermissionAsked = false
 
@@ -171,6 +172,7 @@ class ConfigEditorActivity : AppCompatActivity() {
         tvCallAppsHelper = findViewById(R.id.tvCallAppsHelper)
         btnPhonePermission = findViewById(R.id.btnPhonePermission)
         cbCallRepeat = findViewById(R.id.cbCallRepeat)
+        cbGroupMessages = findViewById(R.id.cbGroupMessages)
         btnPhonePermission.setOnClickListener { askPhonePermission(fromButton = true) }
         etNickname = findViewById(R.id.etNickname)
         etFilter = findViewById(R.id.etFilter)
@@ -208,6 +210,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             apps.addAll(FlashConfig.packages(prefs, configId!!).filter { appLabel(it) != null })
             callApps.addAll(FlashConfig.callPackages(prefs, configId!!).filter { appLabel(it) != null })
             cbCallRepeat.isChecked = prefs.getBoolean("${configId}_call_repeat", true)
+            cbGroupMessages.isChecked = prefs.getBoolean("${configId}_group_msgs", true)
             etNickname.setText(prefs.getString("${configId}_nickname", ""))
             etFilter.setText(prefs.getString("${configId}_filter", ""))
             etFrom.setText(prefs.getString("${configId}_from", ""))
@@ -364,7 +367,7 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     /** Everything the user can edit, to detect unsaved changes. */
     private fun currentState(): String = listOf(
-        etNickname.text.toString(), apps.joinToString(","), callApps.joinToString(","), cbCallRepeat.isChecked, etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
+        etNickname.text.toString(), apps.joinToString(","), callApps.joinToString(","), cbCallRepeat.isChecked, cbGroupMessages.isChecked, etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
         cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(), soundUri,
         speakName, repeatMinutes
     ).joinToString("|")
@@ -403,6 +406,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             remove("${id}_package") // single-app key from older versions
             putString("${id}_call_packages", callApps.joinToString(","))
             putBoolean("${id}_call_repeat", cbCallRepeat.isChecked)
+            putBoolean("${id}_group_msgs", cbGroupMessages.isChecked)
             putString("${id}_nickname", etNickname.text.toString().trim())
             putString("${id}_filter", filter)
             putString("${id}_from", etFrom.text.toString().trim())

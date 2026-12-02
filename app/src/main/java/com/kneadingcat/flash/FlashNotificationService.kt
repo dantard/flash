@@ -147,6 +147,9 @@ class FlashNotificationService : NotificationListenerService() {
         val fullContent = "$title " + fresh.joinToString(" ") { it.text }
         // "From" filter: chat/group name, notification title and the senders of the new messages.
         val conversation = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString() ?: ""
+        // Group name as people say it: WhatsApp's "test (4 mensajes)" becomes "test".
+        val group = groupName(conversation)
+        val isGroupChat = extras.getBoolean(EXTRA_IS_GROUP_CONVERSATION, false) || group.isNotEmpty()
         val senderContent = (listOf(title, conversation) + fresh.map { it.sender }).joinToString(" | ")
 
         val packageConfigs = configIds
@@ -155,6 +158,8 @@ class FlashNotificationService : NotificationListenerService() {
                     pkg in FlashConfig.packages(prefs, id)
             }
             .map { FlashConfigData.load(prefs, it) }
+            // "Include messages in groups" off: this alert is for private chats only.
+            .filter { it.groupMessages || !isGroupChat }
         if (packageConfigs.isEmpty()) return
 
         // Most specific match wins; a config with no filter is the fallback.
@@ -174,8 +179,8 @@ class FlashNotificationService : NotificationListenerService() {
         val postedAt = System.currentTimeMillis()
         AlertHistory.add(this, config.id, fresh.map { m ->
             val sender = m.sender.ifEmpty { title }
-            val who = if (conversation.isNotEmpty() && !conversation.equals(sender, ignoreCase = true))
-                "$conversation · $sender" else sender
+            val who = if (group.isNotEmpty() && !group.equals(sender, ignoreCase = true))
+                "$group · $sender" else sender
             AlertHistory.Entry(if (m.time > 0) m.time else postedAt, who, m.text)
         })
 
@@ -192,7 +197,14 @@ class FlashNotificationService : NotificationListenerService() {
         }
         lastAlertAt[config.id] = now
         // Name to say (spoken-name sound): who sent the latest new message, else the title.
-        val name = fresh.lastOrNull()?.sender?.ifEmpty { null } ?: title.ifEmpty { appLabel(pkg) }
+        // In a group: "Ana in Family".
+        val sender = fresh.lastOrNull()?.sender?.ifEmpty { null }
+        val name = when {
+            sender != null && group.isNotEmpty() && !group.equals(sender, ignoreCase = true) ->
+                getString(R.string.speak_in_group, sender, group)
+            sender != null -> sender
+            else -> title.ifEmpty { appLabel(pkg) }
+        }
         playIfPositionAllows(config, name)
 
         if (config.repeatMinutes > 0) {
@@ -223,6 +235,13 @@ class FlashNotificationService : NotificationListenerService() {
         flashManager.playPattern(c.pattern, c.useFlash, c.useVibration, c.useSound, c.toneHz, c.soundUri,
             if (c.speakName) name else null)
     }
+
+    /**
+     * A chat's group name without what apps add to it: direction marks and a trailing message
+     * count ("test (4 mensajes)", "Family (2 messages)").
+     */
+    private fun groupName(conversation: String): String =
+        conversation.replace(BIDI_MARKS, "").replace(MESSAGE_COUNT, "").trim()
 
     private fun appLabel(pkg: String): String = try {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
@@ -508,7 +527,9 @@ class FlashNotificationService : NotificationListenerService() {
         val speakName: Boolean,
         val repeatMinutes: Int,
         /** Calls: repeat "Alert with" while ringing (else play once). */
-        val callRepeat: Boolean
+        val callRepeat: Boolean,
+        /** Messages written in a group count (else only private chats). */
+        val groupMessages: Boolean
     ) {
         companion object {
             fun load(prefs: android.content.SharedPreferences, id: String) = FlashConfigData(
@@ -525,7 +546,8 @@ class FlashNotificationService : NotificationListenerService() {
                 soundUri = prefs.getString("${id}_sound_uri", "") ?: "",
                 speakName = prefs.getBoolean("${id}_speak_name", false),
                 repeatMinutes = prefs.getInt("${id}_repeat_min", 0),
-                callRepeat = prefs.getBoolean("${id}_call_repeat", true)
+                callRepeat = prefs.getBoolean("${id}_call_repeat", true),
+                groupMessages = prefs.getBoolean("${id}_group_msgs", true)
             )
         }
     }
@@ -539,7 +561,11 @@ class FlashNotificationService : NotificationListenerService() {
         // Notification.EXTRA_CALL_TYPE / CallStyle.CALL_TYPE_INCOMING (API 31), as literals for older SDKs.
         private const val EXTRA_CALL_TYPE = "android.callType"
         private const val CALL_TYPE_INCOMING = 1
+        // Notification.EXTRA_IS_GROUP_CONVERSATION (API 28), as a literal for older SDKs.
+        private const val EXTRA_IS_GROUP_CONVERSATION = "android.isGroupConversation"
         private const val CALL_ROUND_GAP_MS = 300L
+        private val BIDI_MARKS = Regex("[\u200E\u200F\u202A-\u202E\u2066-\u2069]")
+        private val MESSAGE_COUNT = Regex("\\s*\\(\\d+\\s+\\p{L}+\\)\\s*$")
         /** Packages that post the ringing notification for ordinary phone calls on behalf of the dialer. */
         private val IN_CALL_UI_PACKAGES = setOf(
             "com.samsung.android.incallui", "com.android.incallui", "com.android.server.telecom", "com.android.phone"

@@ -178,6 +178,8 @@
     <string name="section_messages">Messages</string>
     <string name="phone_permission_button">Allow detecting phone calls</string>
     <string name="phone_permission_denied">Without this permission, ordinary phone calls won\'t trigger the alert</string>
+    <string name="speak_in_group">%1$s in %2$s</string>
+    <string name="group_messages">Include messages in groups</string>
     <string name="section_calls">Calls</string>
     <string name="picker_title_calls">Choose call apps</string>
     <string name="apps_helper_none">No apps: messages don\'t trigger this alert</string>
