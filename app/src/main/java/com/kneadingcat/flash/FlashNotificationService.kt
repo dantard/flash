@@ -403,7 +403,8 @@ class FlashNotificationService : NotificationListenerService() {
         }
         flashManager.playPattern(c.pattern, c.useFlash, c.useVibration, c.useSound, c.toneHz, c.soundUri,
             if (c.speakName) ringingName else null) {
-            callHandler.postDelayed({ callFlashLoop(key) }, CALL_ROUND_GAP_MS)
+            // Played once: still "ringing", so answering or hanging up stops it cleanly.
+            if (c.callRepeat) callHandler.postDelayed({ callFlashLoop(key) }, CALL_ROUND_GAP_MS)
         }
     }
 
@@ -505,7 +506,9 @@ class FlashNotificationService : NotificationListenerService() {
         val toneHz: Int,
         val soundUri: String,
         val speakName: Boolean,
-        val repeatMinutes: Int
+        val repeatMinutes: Int,
+        /** Calls: repeat "Alert with" while ringing (else play once). */
+        val callRepeat: Boolean
     ) {
         companion object {
             fun load(prefs: android.content.SharedPreferences, id: String) = FlashConfigData(
@@ -521,7 +524,8 @@ class FlashNotificationService : NotificationListenerService() {
                 toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ),
                 soundUri = prefs.getString("${id}_sound_uri", "") ?: "",
                 speakName = prefs.getBoolean("${id}_speak_name", false),
-                repeatMinutes = prefs.getInt("${id}_repeat_min", 0)
+                repeatMinutes = prefs.getInt("${id}_repeat_min", 0),
+                callRepeat = prefs.getBoolean("${id}_call_repeat", true)
             )
         }
     }

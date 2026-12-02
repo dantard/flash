@@ -222,6 +222,15 @@
                         android:textAppearance="?attr/textAppearanceBodySmall"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
+                    <!-- Off: "Alert with" plays once when the call starts ringing -->
+                    <com.google.android.material.checkbox.MaterialCheckBox
+                        android:id="@+id/cbCallRepeat"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:checked="true"
+                        android:text="@string/call_repeat" />
+
                     <!-- Shown when the phone app is chosen but the phone-state permission is missing -->
                     <Button
                         android:id="@+id/btnPhonePermission"

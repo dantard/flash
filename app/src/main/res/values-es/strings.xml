@@ -181,7 +181,8 @@
     <string name="section_calls">Llamadas</string>
     <string name="picker_title_calls">Elige apps de llamadas</string>
     <string name="apps_helper_none">Sin apps: los mensajes no activan este aviso</string>
-    <string name="call_apps_helper">Mientras suena una llamada de estas apps, \"Avisar con\" se repite hasta que contestes o la rechaces</string>
+    <string name="call_apps_helper">Llamadas de estas apps</string>
+    <string name="call_repeat">Repetir hasta que se conteste o rechace la llamada</string>
     <string name="call_apps_helper_none">Sin apps: las llamadas no activan este aviso</string>
     <string name="need_an_app">Elige al menos una app para mensajes o llamadas</string>
     <string name="no_apps">Ninguna app</string>

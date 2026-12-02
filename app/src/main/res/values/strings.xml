@@ -181,7 +181,8 @@
     <string name="section_calls">Calls</string>
     <string name="picker_title_calls">Choose call apps</string>
     <string name="apps_helper_none">No apps: messages don\'t trigger this alert</string>
-    <string name="call_apps_helper">While a call from these apps rings, \"Alert with\" repeats until you answer or decline</string>
+    <string name="call_apps_helper">Calls from these apps</string>
+    <string name="call_repeat">Repeat until the call is answered or declined</string>
     <string name="call_apps_helper_none">No apps: calls don\'t trigger this alert</string>
     <string name="need_an_app">Choose at least one app for messages or calls</string>
     <string name="no_apps">No apps</string>

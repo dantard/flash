@@ -300,7 +300,7 @@ class MainActivity : AppCompatActivity() {
         ids.remove(id)
         prefs.edit().apply {
             putStringSet("config_ids", ids)
-            listOf("package", "packages", "call_packages", "nickname", "filter", "from", "pattern", "start_time", "end_time", "enabled",
+            listOf("package", "packages", "call_packages", "call_repeat", "nickname", "filter", "from", "pattern", "start_time", "end_time", "enabled",
                 "use_flash", "use_vibration", "use_sound", "tone_hz", "sound_uri", "speak_name",
                 "screen_off_only", "repeat_min").forEach { remove("${id}_$it") }
             apply()

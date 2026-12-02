@@ -57,6 +57,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     private lateinit var callAppChips: ChipGroup
     private lateinit var tvCallAppsHelper: TextView
     private lateinit var btnPhonePermission: Button
+    private lateinit var cbCallRepeat: CompoundButton
     /** Asked once per editor session, when the phone app is added to Calls. */
     private var phonePermissionAsked = false
 
@@ -169,6 +170,7 @@ class ConfigEditorActivity : AppCompatActivity() {
         callAppChips = findViewById(R.id.callAppChips)
         tvCallAppsHelper = findViewById(R.id.tvCallAppsHelper)
         btnPhonePermission = findViewById(R.id.btnPhonePermission)
+        cbCallRepeat = findViewById(R.id.cbCallRepeat)
         btnPhonePermission.setOnClickListener { askPhonePermission(fromButton = true) }
         etNickname = findViewById(R.id.etNickname)
         etFilter = findViewById(R.id.etFilter)
@@ -205,6 +207,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             // Uninstalled apps are dropped from the list.
             apps.addAll(FlashConfig.packages(prefs, configId!!).filter { appLabel(it) != null })
             callApps.addAll(FlashConfig.callPackages(prefs, configId!!).filter { appLabel(it) != null })
+            cbCallRepeat.isChecked = prefs.getBoolean("${configId}_call_repeat", true)
             etNickname.setText(prefs.getString("${configId}_nickname", ""))
             etFilter.setText(prefs.getString("${configId}_filter", ""))
             etFrom.setText(prefs.getString("${configId}_from", ""))
@@ -286,6 +289,7 @@ class ConfigEditorActivity : AppCompatActivity() {
         tvAppsHelper.setText(if (apps.isEmpty()) R.string.apps_helper_none else R.string.apps_helper)
         renderAppChips(callAppChips, callApps, pickCallApps, R.string.picker_title_calls)
         tvCallAppsHelper.setText(if (callApps.isEmpty()) R.string.call_apps_helper_none else R.string.call_apps_helper)
+        cbCallRepeat.visibility = if (callApps.isEmpty()) View.GONE else View.VISIBLE
         updatePhonePermission()
         // Ask as soon as the phone app is added (once), rather than leaving a silent gap.
         if (needsPhonePermission() && !phonePermissionAsked) askPhonePermission(fromButton = false)
@@ -360,7 +364,7 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     /** Everything the user can edit, to detect unsaved changes. */
     private fun currentState(): String = listOf(
-        etNickname.text.toString(), apps.joinToString(","), callApps.joinToString(","), etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
+        etNickname.text.toString(), apps.joinToString(","), callApps.joinToString(","), cbCallRepeat.isChecked, etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
         cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(), soundUri,
         speakName, repeatMinutes
     ).joinToString("|")
@@ -398,6 +402,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             putString("${id}_packages", apps.joinToString(","))
             remove("${id}_package") // single-app key from older versions
             putString("${id}_call_packages", callApps.joinToString(","))
+            putBoolean("${id}_call_repeat", cbCallRepeat.isChecked)
             putString("${id}_nickname", etNickname.text.toString().trim())
             putString("${id}_filter", filter)
             putString("${id}_from", etFrom.text.toString().trim())
