@@ -45,15 +45,6 @@ class MainActivity : AppCompatActivity() {
 
     private var promptShownThisSession = false
 
-    private val startAppPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val packageName = result.data?.getStringExtra("PACKAGE_NAME")
-            if (packageName != null) {
-                openConfigEditor(packageName, null)
-            }
-        }
-    }
-
     private val startConfigEditor = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             loadConfigs()
@@ -100,7 +91,7 @@ class MainActivity : AppCompatActivity() {
             saveEnabledState(config.id, isEnabled)
             refreshHeader()
         }, { config ->
-            openConfigEditor(config.packageName, config.id)
+            openConfigEditor(config.id)
         }, { config -> testAlert(config) }, { count -> onSelectionChanged(count) })
         header = StatusHeaderAdapter(findViewById(R.id.statusCard)) { enabled ->
             AlertState.setPaused(this, !enabled)
@@ -124,10 +115,8 @@ class MainActivity : AppCompatActivity() {
         updateToolbar(0)
         rvConfigs.adapter = ConcatAdapter(header, adapter)
 
-        fabAdd.setOnClickListener {
-            val intent = Intent(this, AppPickerActivity::class.java)
-            startAppPicker.launch(intent)
-        }
+        // Person first: the editor opens on "Who", then the apps.
+        fabAdd.setOnClickListener { openConfigEditor(null) }
 
         loadConfigs()
     }
@@ -197,31 +186,35 @@ class MainActivity : AppCompatActivity() {
 
         configs.clear()
         for (id in configIds) {
-            val pkg = prefs.getString("${id}_package", null) ?: continue
-            try {
-                val appInfo = pm.getApplicationInfo(pkg, 0)
-                val name = appInfo.loadLabel(pm).toString()
-                val icon = appInfo.loadIcon(pm)
-                val filterText = prefs.getString("${id}_filter", "") ?: ""
-                val fromFilter = prefs.getString("${id}_from", "") ?: ""
-                val pattern = prefs.getString("${id}_pattern", "200,200") ?: "200,200"
-                val startTime = prefs.getString("${id}_start_time", "00:00") ?: "00:00"
-                val endTime = prefs.getString("${id}_end_time", "23:59") ?: "23:59"
-                val isEnabled = prefs.getBoolean("${id}_enabled", true)
-                val useFlash = prefs.getBoolean("${id}_use_flash", true)
-                val useVibration = prefs.getBoolean("${id}_use_vibration", false)
-                val useSound = prefs.getBoolean("${id}_use_sound", false)
-                val toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ)
-                val repeatMinutes = prefs.getInt("${id}_repeat_min", 0)
-                val soundUri = prefs.getString("${id}_sound_uri", "") ?: ""
-                val speakName = prefs.getBoolean("${id}_speak_name", false)
-
-                configs.add(FlashConfig(id, pkg, name, icon, pattern, filterText, fromFilter, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes, soundUri, speakName))
-            } catch (e: PackageManager.NameNotFoundException) {
-                // App uninstalled
+            if (!prefs.contains("${id}_packages") && !prefs.contains("${id}_package")) continue
+            val packages = FlashConfig.packages(prefs, id)
+            // Uninstalled apps drop out; an alert whose apps are all gone is hidden.
+            val apps = packages.mapNotNull { pkg ->
+                try {
+                    val appInfo = pm.getApplicationInfo(pkg, 0)
+                    AlertApp(pkg, appInfo.loadLabel(pm).toString(), appInfo.loadIcon(pm))
+                } catch (e: PackageManager.NameNotFoundException) { null }
             }
+            if (packages.isNotEmpty() && apps.isEmpty()) continue
+            val filterText = prefs.getString("${id}_filter", "") ?: ""
+            val fromFilter = prefs.getString("${id}_from", "") ?: ""
+            val pattern = prefs.getString("${id}_pattern", "200,200") ?: "200,200"
+            val startTime = prefs.getString("${id}_start_time", "00:00") ?: "00:00"
+            val endTime = prefs.getString("${id}_end_time", "23:59") ?: "23:59"
+            val isEnabled = prefs.getBoolean("${id}_enabled", true)
+            val useFlash = prefs.getBoolean("${id}_use_flash", true)
+            val useVibration = prefs.getBoolean("${id}_use_vibration", false)
+            val useSound = prefs.getBoolean("${id}_use_sound", false)
+            val toneHz = prefs.getInt("${id}_tone_hz", FlashManager.DEFAULT_TONE_HZ)
+            val repeatMinutes = prefs.getInt("${id}_repeat_min", 0)
+            val soundUri = prefs.getString("${id}_sound_uri", "") ?: ""
+            val speakName = prefs.getBoolean("${id}_speak_name", false)
+
+            configs.add(FlashConfig(id, apps.sortedBy { it.name.lowercase() }, pattern, filterText, fromFilter, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes, soundUri, speakName))
         }
-        configs.sortBy { it.appName.lowercase() }
+        // By person; "anyone" alerts after, ordered by their first app.
+        configs.sortWith(compareBy<FlashConfig> { it.senders.isEmpty() }
+            .thenBy { FilterMatcher.normalize(it.senders.firstOrNull() ?: it.apps.firstOrNull()?.name ?: "") })
         adapter.updateData(configs)
         refreshHeader()
     }
@@ -280,13 +273,13 @@ class MainActivity : AppCompatActivity() {
     private fun openHistory(config: FlashConfig) {
         startActivity(Intent(this, HistoryActivity::class.java)
             .putExtra(HistoryActivity.EXTRA_CONFIG_ID, config.id)
-            .putExtra(HistoryActivity.EXTRA_APP_NAME, config.appName))
+            .putExtra(HistoryActivity.EXTRA_APP_NAME, displayName(config)))
         adapter.clearSelection()
     }
 
     private fun confirmDelete(toDelete: List<FlashConfig>) {
         if (toDelete.isEmpty()) return
-        val title = if (toDelete.size == 1) getString(R.string.delete_alert_title, toDelete[0].appName)
+        val title = if (toDelete.size == 1) getString(R.string.delete_alert_title, displayName(toDelete[0]))
                     else resources.getQuantityString(R.plurals.delete_alerts_title, toDelete.size, toDelete.size)
         MaterialAlertDialogBuilder(this)
             .setTitle(title)
@@ -306,7 +299,7 @@ class MainActivity : AppCompatActivity() {
         ids.remove(id)
         prefs.edit().apply {
             putStringSet("config_ids", ids)
-            listOf("package", "filter", "from", "pattern", "start_time", "end_time", "enabled",
+            listOf("package", "packages", "filter", "from", "pattern", "start_time", "end_time", "enabled",
                 "use_flash", "use_vibration", "use_sound", "tone_hz", "sound_uri", "speak_name",
                 "screen_off_only", "repeat_min").forEach { remove("${id}_$it") }
             apply()
@@ -319,9 +312,11 @@ class MainActivity : AppCompatActivity() {
         prefs.edit().putBoolean("${configId}_enabled", isEnabled).apply()
     }
 
-    private fun openConfigEditor(packageName: String, configId: String?) {
+    /** Who the alert is for ("Mom, Dad"), or "Anyone" plus the apps. */
+    private fun displayName(config: FlashConfig): String = FlashConfigAdapter.title(this, config)
+
+    private fun openConfigEditor(configId: String?) {
         val intent = Intent(this, ConfigEditorActivity::class.java)
-        intent.putExtra("PACKAGE_NAME", packageName)
         intent.putExtra("CONFIG_ID", configId)
         startConfigEditor.launch(intent)
     }

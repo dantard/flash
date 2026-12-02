@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -18,7 +20,13 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
 
+/**
+ * Chooses the apps an alert applies to (several at once). In: [EXTRA_PACKAGES] already chosen.
+ * Out: [EXTRA_PACKAGES] with the new choice; may be empty (= any app).
+ */
 class AppPickerActivity : AppCompatActivity() {
+    private val selected = LinkedHashSet<String>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -46,12 +54,11 @@ class AppPickerActivity : AppCompatActivity() {
         val noResults = findViewById<View>(R.id.tvNoResults)
         val etSearch = findViewById<EditText>(R.id.etSearch)
 
-        val adapter = AppAdapter(emptyList()) { selectedApp ->
-            val resultIntent = Intent()
-            resultIntent.putExtra("PACKAGE_NAME", selectedApp.packageName)
-            setResult(Activity.RESULT_OK, resultIntent)
-            finish()
-        }
+        intent.getStringArrayExtra(EXTRA_PACKAGES)?.let { selected.addAll(it) }
+        // Apps chosen when the picker opened stay listed first.
+        val initiallySelected = selected.toSet()
+        val adapter = AppAdapter(emptyList(), selected) { updateSubtitle() }
+        updateSubtitle()
         rv.layoutManager = LinearLayoutManager(this)
         rv.adapter = adapter
 
@@ -69,7 +76,7 @@ class AppPickerActivity : AppCompatActivity() {
 
         // Loading labels and icons of every app takes a moment: do it off the main thread.
         Thread {
-            val apps = getInstalledApps()
+            val apps = getInstalledApps().sortedBy { it.packageName !in initiallySelected }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 allApps = apps
@@ -80,6 +87,28 @@ class AppPickerActivity : AppCompatActivity() {
     }
 
     private var allApps: List<AppInfo> = emptyList()
+
+    private fun updateSubtitle() {
+        supportActionBar?.subtitle =
+            if (selected.isEmpty()) getString(R.string.any_app)
+            else resources.getQuantityString(R.plurals.apps_selected, selected.size, selected.size)
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_app_picker, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId != R.id.action_done) return super.onOptionsItemSelected(item)
+        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_PACKAGES, selected.toTypedArray()))
+        finish()
+        return true
+    }
+
+    companion object {
+        const val EXTRA_PACKAGES = "PACKAGES"
+    }
 
     private fun getInstalledApps(): List<AppInfo> {
         // Launcher apps are visible thanks to the <queries> entry in the manifest,

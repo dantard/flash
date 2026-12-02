@@ -12,6 +12,8 @@ import android.os.Bundle
 import android.provider.ContactsContract
 import android.media.RingtoneManager
 import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import android.provider.Settings
 import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.material.textfield.TextInputLayout
@@ -46,7 +48,10 @@ import java.util.UUID
 class ConfigEditorActivity : AppCompatActivity() {
 
     private var configId: String? = null
-    private lateinit var packageName: String
+    /** Packages this alert applies to; empty = any app. */
+    private val apps = mutableListOf<String>()
+    private lateinit var appChips: ChipGroup
+    private lateinit var tvAppsHelper: TextView
     private var startTime = "00:00"
     private var endTime = "23:59"
 
@@ -105,6 +110,14 @@ class ConfigEditorActivity : AppCompatActivity() {
     }
     private var initialState = ""
 
+    private val pickApps = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+        val chosen = result.data?.getStringArrayExtra(AppPickerActivity.EXTRA_PACKAGES) ?: return@registerForActivityResult
+        apps.clear()
+        apps.addAll(chosen)
+        renderAppChips()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -133,11 +146,8 @@ class ConfigEditorActivity : AppCompatActivity() {
         }
 
         configId = intent.getStringExtra("CONFIG_ID")
-        packageName = intent.getStringExtra("PACKAGE_NAME") ?: return finish()
-        
-        val ivIcon = findViewById<ImageView>(R.id.ivAppIcon)
-        val tvName = findViewById<TextView>(R.id.tvAppName)
-        val tvPackage = findViewById<TextView>(R.id.tvPackageName)
+        appChips = findViewById(R.id.appChips)
+        tvAppsHelper = findViewById(R.id.tvAppsHelper)
         etFilter = findViewById(R.id.etFilter)
         etFrom = findViewById(R.id.etFrom)
         findViewById<TextInputLayout>(R.id.tilFrom).setEndIconOnClickListener {
@@ -167,18 +177,10 @@ class ConfigEditorActivity : AppCompatActivity() {
         val btnStart = findViewById<Button>(R.id.btnStartTime)
         val btnEnd = findViewById<Button>(R.id.btnEndTime)
 
-        val pm = packageManager
-        try {
-            val appInfo = pm.getApplicationInfo(packageName, 0)
-            ivIcon.setImageDrawable(appInfo.loadIcon(pm))
-            tvName.text = appInfo.loadLabel(pm).toString()
-            tvPackage.text = packageName
-        } catch (e: PackageManager.NameNotFoundException) {
-            finish()
-        }
-
         val prefs = getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
         if (configId != null) {
+            // Uninstalled apps are dropped from the list.
+            apps.addAll(FlashConfig.packages(prefs, configId!!).filter { appLabel(it) != null })
             etFilter.setText(prefs.getString("${configId}_filter", ""))
             etFrom.setText(prefs.getString("${configId}_from", ""))
             val stored = prefs.getString("${configId}_pattern", null)
@@ -208,6 +210,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             cbSound.isChecked = false
         }
 
+        renderAppChips()
         buildPatternSelector()
         setupToneSlider()
         setupSoundType()
@@ -249,6 +252,41 @@ class ConfigEditorActivity : AppCompatActivity() {
         }
     }
 
+    private fun appLabel(pkg: String): String? = try {
+        packageManager.getApplicationInfo(pkg, 0).loadLabel(packageManager).toString()
+    } catch (e: PackageManager.NameNotFoundException) { null }
+
+    /** One chip per chosen app (tap the x to remove it), then "Add apps". */
+    private fun renderAppChips() {
+        appChips.removeAllViews()
+        val pm = packageManager
+        apps.sortBy { (appLabel(it) ?: it).lowercase() }
+        for (pkg in apps) {
+            val info = try { pm.getApplicationInfo(pkg, 0) } catch (e: PackageManager.NameNotFoundException) { continue }
+            appChips.addView(Chip(this).apply {
+                text = info.loadLabel(pm)
+                chipIcon = info.loadIcon(pm)
+                isChipIconVisible = true
+                isCloseIconVisible = true
+                closeIconContentDescription = getString(R.string.remove_app, text)
+                setOnCloseIconClickListener {
+                    apps.remove(pkg)
+                    renderAppChips()
+                }
+            })
+        }
+        appChips.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
+            text = getString(if (apps.isEmpty()) R.string.choose_apps else R.string.add_apps)
+            setChipIconResource(R.drawable.ic_add)
+            isChipIconVisible = true
+            setOnClickListener {
+                pickApps.launch(Intent(this@ConfigEditorActivity, AppPickerActivity::class.java)
+                    .putExtra(AppPickerActivity.EXTRA_PACKAGES, apps.toTypedArray()))
+            }
+        })
+        tvAppsHelper.setText(if (apps.isEmpty()) R.string.apps_helper_any else R.string.apps_helper)
+    }
+
     private fun contactName(uri: Uri): String? = try {
         contentResolver.query(uri, arrayOf(ContactsContract.Contacts.DISPLAY_NAME), null, null, null)
             ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
@@ -265,7 +303,7 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     /** Everything the user can edit, to detect unsaved changes. */
     private fun currentState(): String = listOf(
-        etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
+        apps.joinToString(","), etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
         cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(), soundUri,
         speakName, repeatMinutes
     ).joinToString("|")
@@ -284,6 +322,11 @@ class ConfigEditorActivity : AppCompatActivity() {
     }
 
     private fun saveConfig() {
+        // Anyone in any app would flash for every notification on the phone.
+        if (apps.isEmpty() && FlashConfig.splitNames(etFrom.text.toString()).isEmpty()) {
+            Snackbar.make(appChips, getString(R.string.need_who_or_app), Snackbar.LENGTH_LONG).show()
+            return
+        }
         val prefs = getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
         val filter = etFilter.text.toString()
         val pattern = selectedPattern.pattern
@@ -295,7 +338,8 @@ class ConfigEditorActivity : AppCompatActivity() {
 
         prefs.edit().apply {
             putStringSet("config_ids", configIds)
-            putString("${id}_package", packageName)
+            putString("${id}_packages", apps.joinToString(","))
+            remove("${id}_package") // single-app key from older versions
             putString("${id}_filter", filter)
             putString("${id}_from", etFrom.text.toString().trim())
             putString("${id}_pattern", pattern)
@@ -392,10 +436,10 @@ class ConfigEditorActivity : AppCompatActivity() {
         updateSoundUi()
     }
 
-    /** Name said in previews: the first sender in "From", else the app's name. */
+    /** Name said in previews: the first sender in "From", else the first app's name. */
     private fun sampleName(): String =
-        etFrom.text.toString().split(",").map { it.trim() }.firstOrNull { it.isNotEmpty() }
-            ?: findViewById<TextView>(R.id.tvAppName).text.toString()
+        FlashConfig.splitNames(etFrom.text.toString()).firstOrNull()
+            ?: apps.firstNotNullOfOrNull { appLabel(it) } ?: getString(R.string.app_name)
 
     private fun launchSoundPicker() {
         val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)

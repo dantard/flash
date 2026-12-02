@@ -6,15 +6,15 @@
     <string name="label_configure_app">Configurar app</string>
     <string name="tile_label">Avisos flash</string>
     <string name="listener_label">Lector de Flash Notify</string>
-    <string name="picker_title">Elige una app</string>
+    <string name="picker_title">Elige apps</string>
     <string name="picker_search">Buscar apps</string>
     <string name="picker_no_results">Ninguna app coincide con la búsqueda</string>
     <string name="editor_title_edit">Editar aviso</string>
     <string name="editor_title_new">Nuevo aviso</string>
     <string name="back">Atrás</string>
-    <string name="from_hint">De (contacto o grupo)</string>
+    <string name="from_hint">Contacto o grupo</string>
     <string name="from_pick">Elegir un contacto</string>
-    <string name="from_helper">Elige un contacto o escribe nombres o grupos separados por comas. Déjalo vacío para cualquiera</string>
+    <string name="from_helper">Elige contactos o escribe nombres o grupos separados por comas. Déjalo vacío para cualquiera</string>
     <string name="filter_hint">Solo mensajes que contengan</string>
     <string name="filter_helper">Separa varias palabras con comas. Déjalo vacío para todos los mensajes</string>
     <string name="section_alert_with">Avisar con</string>
@@ -50,8 +50,8 @@
     <string name="keep_editing">Seguir editando</string>
     <string name="alert_sound_title">Sonido del aviso</string>
     <string name="sound_generic">Sonido</string>
-    <string name="main_add_app">Añadir app</string>
-    <string name="main_your_apps">Tus apps</string>
+    <string name="main_add_app">Nuevo aviso</string>
+    <string name="main_your_apps">Tus avisos</string>
     <string name="empty_title">Aún no hay apps</string>
     <string name="empty_body">Añade una app para que el móvil parpadee, vibre o suene cuando lleguen sus notificaciones.</string>
     <string name="status_on">Avisos activos</string>
@@ -167,4 +167,22 @@
     <string name="set_dnd_only_sum">Avisar solo cuando No molestar está activado</string>
     <string name="cond_dnd">solo en No molestar</string>
     <string name="settings_calls">Llamadas</string>
+
+    <!-- Avisos por persona -->
+    <string name="section_who">Quién</string>
+    <string name="section_apps">En estas apps</string>
+    <string name="section_message">Mensaje</string>
+    <string name="apps_helper">Solo notificaciones de estas apps</string>
+    <string name="apps_helper_any">Ninguna app elegida: cualquier app</string>
+    <string name="choose_apps">Elegir apps</string>
+    <string name="add_apps">Añadir apps</string>
+    <string name="remove_app">Quitar %1$s</string>
+    <string name="need_who_or_app">Elige para quién es, o al menos una app</string>
+    <string name="any_app">Cualquier app</string>
+    <string name="anyone">Cualquiera</string>
+    <string name="action_done">Hecho</string>
+    <plurals name="apps_selected">
+        <item quantity="one">%d app seleccionada</item>
+        <item quantity="other">%d apps seleccionadas</item>
+    </plurals>
 </resources>

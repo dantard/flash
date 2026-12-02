@@ -6,15 +6,15 @@
     <string name="label_configure_app">Configure app</string>
     <string name="tile_label">Flash alerts</string>
     <string name="listener_label">Flash Notify listener</string>
-    <string name="picker_title">Choose an app</string>
+    <string name="picker_title">Choose apps</string>
     <string name="picker_search">Search apps</string>
     <string name="picker_no_results">No apps match your search</string>
     <string name="editor_title_edit">Edit alert</string>
     <string name="editor_title_new">New alert</string>
     <string name="back">Back</string>
-    <string name="from_hint">From (contact or group)</string>
+    <string name="from_hint">Contact or group</string>
     <string name="from_pick">Pick a contact</string>
-    <string name="from_helper">Pick a contact, or type names or group names separated by commas. Leave empty for anyone</string>
+    <string name="from_helper">Pick contacts, or type names or group names separated by commas. Leave empty for anyone</string>
     <string name="filter_hint">Only messages containing</string>
     <string name="filter_helper">Separate several words with commas. Leave empty for every message</string>
     <string name="section_alert_with">Alert with</string>
@@ -50,8 +50,8 @@
     <string name="keep_editing">Keep editing</string>
     <string name="alert_sound_title">Alert sound</string>
     <string name="sound_generic">Sound</string>
-    <string name="main_add_app">Add app</string>
-    <string name="main_your_apps">Your apps</string>
+    <string name="main_add_app">New alert</string>
+    <string name="main_your_apps">Your alerts</string>
     <string name="empty_title">No apps yet</string>
     <string name="empty_body">Add an app to flash, vibrate or beep when its notifications arrive.</string>
     <string name="status_on">Alerts on</string>
@@ -167,4 +167,22 @@
     <string name="set_dnd_only_sum">Alert only while Do Not Disturb is on</string>
     <string name="cond_dnd">DND only</string>
     <string name="settings_calls">Calls</string>
+
+    <!-- Person-first alerts -->
+    <string name="section_who">Who</string>
+    <string name="section_apps">In these apps</string>
+    <string name="section_message">Message</string>
+    <string name="apps_helper">Only notifications from these apps</string>
+    <string name="apps_helper_any">No app chosen: any app</string>
+    <string name="choose_apps">Choose apps</string>
+    <string name="add_apps">Add apps</string>
+    <string name="remove_app">Remove %1$s</string>
+    <string name="need_who_or_app">Choose who it is for, or at least one app</string>
+    <string name="any_app">Any app</string>
+    <string name="anyone">Anyone</string>
+    <string name="action_done">Done</string>
+    <plurals name="apps_selected">
+        <item quantity="one">%d app selected</item>
+        <item quantity="other">%d apps selected</item>
+    </plurals>
 </resources>

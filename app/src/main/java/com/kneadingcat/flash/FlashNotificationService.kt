@@ -145,7 +145,10 @@ class FlashNotificationService : NotificationListenerService() {
         val senderContent = (listOf(title, conversation) + fresh.map { it.sender }).joinToString(" | ")
 
         val packageConfigs = configIds
-            .filter { prefs.getString("${it}_package", "") == pkg && prefs.getBoolean("${it}_enabled", true) }
+            .filter { id ->
+                prefs.getBoolean("${id}_enabled", true) &&
+                    FlashConfig.packages(prefs, id).let { it.isEmpty() || pkg in it }
+            }
             .map { FlashConfigData.load(prefs, it) }
         if (packageConfigs.isEmpty()) return
 
