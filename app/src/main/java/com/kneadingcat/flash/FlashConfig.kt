@@ -9,8 +9,10 @@ data class AlertApp(val packageName: String, val name: String, val icon: Drawabl
 
 data class FlashConfig(
     val id: String = UUID.randomUUID().toString(),
-    /** Apps this alert listens to; empty = any app. */
+    /** Apps whose messages trigger this alert; empty = no messages. */
     val apps: List<AlertApp>,
+    /** Apps whose incoming calls trigger this alert (repeated while ringing); empty = no calls. */
+    val callApps: List<AlertApp>,
     var pattern: String,
     var filterText: String = "",
     var fromFilter: String = "",
@@ -24,7 +26,9 @@ data class FlashConfig(
     var repeatMinutes: Int = 0,
     var soundUri: String = "",
     /** Sound = say the sender's name (text to speech) instead of the beep or tone. */
-    var speakName: Boolean = false
+    var speakName: Boolean = false,
+    /** Name shown in the list; empty = the contacts' names. */
+    var nickname: String = ""
 ) {
     /** The pattern drives flash, vibration and the beep; a tone or the spoken name ignores it. */
     val usesPattern: Boolean get() = useFlash || useVibration || (useSound && soundUri.isEmpty() && !speakName)
@@ -32,19 +36,23 @@ data class FlashConfig(
     val senders: List<String> get() = splitNames(fromFilter)
 
     /** Name said when testing: the first sender in "From", else the first app's name. */
-    val sampleName: String get() = senders.firstOrNull() ?: apps.firstOrNull()?.name ?: ""
+    val sampleName: String get() = senders.firstOrNull() ?: (apps + callApps).firstOrNull()?.name ?: ""
 
     companion object {
         fun splitNames(s: String): List<String> = s.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
         /**
-         * Packages an alert applies to (empty = any app). Alerts saved before multi-app support
-         * have a single "_package" key, read here as a one-app set.
+         * Packages whose messages trigger an alert. Alerts saved before multi-app support have a
+         * single "_package" key, read here as a one-app set.
          */
         fun packages(prefs: SharedPreferences, id: String): List<String> {
             val multi = prefs.getString("${id}_packages", null)
             if (multi != null) return splitNames(multi)
             return listOfNotNull(prefs.getString("${id}_package", null)?.takeIf { it.isNotEmpty() })
         }
+
+        /** Packages whose incoming calls trigger an alert. */
+        fun callPackages(prefs: SharedPreferences, id: String): List<String> =
+            splitNames(prefs.getString("${id}_call_packages", "") ?: "")
     }
 }

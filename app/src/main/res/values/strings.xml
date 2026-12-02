@@ -32,7 +32,7 @@
     <string name="time_to">To %1$s</string>
     <string name="section_repeat">Repeat until seen</string>
     <string name="repeat_hint">Repeat</string>
-    <string name="repeat_helper">Stops when the notification is dismissed, you unlock the phone, or after 10 repeats</string>
+    <string name="repeat_helper">Messages only. Stops when the notification is dismissed, you unlock the phone, or after 10 repeats</string>
     <string name="repeat_off">Off</string>
     <string name="repeat_every_minute">Every minute</string>
     <string name="repeat_every_minutes">Every %1$d minutes</string>
@@ -57,9 +57,9 @@
     <string name="status_on">Alerts on</string>
     <string name="status_paused">Alerts paused</string>
     <string name="status_tap_resume">Tap to resume</string>
-    <string name="status_add_first">Add an app to get started</string>
-    <string name="status_watching_one">Watching 1 app</string>
-    <string name="status_watching">Watching %1$d of %2$d apps</string>
+    <string name="status_add_first">Add an alert to get started</string>
+    <string name="status_watching_one">1 alert active</string>
+    <string name="status_watching">%1$d of %2$d alerts active</string>
     <string name="cond_screen_off">screen off only</string>
     <string name="cond_face_down">face down only</string>
     <string name="test_alert">Test alert</string>
@@ -85,8 +85,6 @@
     <string name="set_screen_off_sum">Don\'t alert while you\'re using the phone</string>
     <string name="set_face_down">Only when face down</string>
     <string name="set_face_down_sum">Position is checked only when a notification arrives, to save battery</string>
-    <string name="set_calls">Flash on incoming calls</string>
-    <string name="set_calls_sum">Flashes while any app\'s call rings, until you answer or decline</string>
     <string name="set_torch">Torch brightness</string>
     <string name="set_torch_sum">Lower it for a softer flash at night</string>
     <string name="set_torch_unsupported">This phone\'s flash can\'t be dimmed</string>
@@ -166,20 +164,28 @@
     <string name="set_dnd_only">Only in Do Not Disturb</string>
     <string name="set_dnd_only_sum">Alert only while Do Not Disturb is on</string>
     <string name="cond_dnd">DND only</string>
-    <string name="settings_calls">Calls</string>
 
     <!-- Person-first alerts -->
+    <string name="nickname_hint">Nickname</string>
+    <string name="nickname_helper">Name shown in the list. Empty: the contacts\' names</string>
     <string name="section_who">Who</string>
-    <string name="section_apps">In these apps</string>
-    <string name="section_message">Message</string>
-    <string name="apps_helper">Only notifications from these apps</string>
-    <string name="apps_helper_any">No app chosen: any app</string>
+    <string name="section_apps">Apps</string>
+    <string name="apps_helper">Messages from these apps</string>
     <string name="choose_apps">Choose apps</string>
     <string name="add_apps">Add apps</string>
     <string name="remove_app">Remove %1$s</string>
-    <string name="need_who_or_app">Choose who it is for, or at least one app</string>
-    <string name="any_app">Any app</string>
     <string name="anyone">Anyone</string>
+    <string name="section_messages">Messages</string>
+    <string name="phone_permission_button">Allow detecting phone calls</string>
+    <string name="phone_permission_denied">Without this permission, ordinary phone calls won\'t trigger the alert</string>
+    <string name="section_calls">Calls</string>
+    <string name="picker_title_calls">Choose call apps</string>
+    <string name="apps_helper_none">No apps: messages don\'t trigger this alert</string>
+    <string name="call_apps_helper">While a call from these apps rings, \"Alert with\" repeats until you answer or decline</string>
+    <string name="call_apps_helper_none">No apps: calls don\'t trigger this alert</string>
+    <string name="need_an_app">Choose at least one app for messages or calls</string>
+    <string name="no_apps">No apps</string>
+    <string name="history_call">Call (%1$s)</string>
     <string name="action_done">Done</string>
     <plurals name="apps_selected">
         <item quantity="one">%d app selected</item>

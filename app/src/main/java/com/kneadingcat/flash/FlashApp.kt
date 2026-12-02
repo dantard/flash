@@ -8,5 +8,6 @@ class FlashApp : Application() {
         super.onCreate()
         // Material You: take colours from the wallpaper on Android 12+.
         DynamicColors.applyToActivitiesIfAvailable(this)
+        AlertState.migrateCallFlash(this)
     }
 }

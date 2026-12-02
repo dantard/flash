@@ -152,7 +152,9 @@ class FlashManager(private val context: Context) {
         useSound: Boolean,
         toneHz: Int = DEFAULT_TONE_HZ,
         soundUri: String? = null,
-        speakText: String? = null
+        speakText: String? = null,
+        /** Called (on a background thread) when the round finishes on its own; not when stopped or superseded. */
+        onDone: (() -> Unit)? = null
     ) {
         Log.d(TAG, "playPattern: $pattern, flash=$useFlash, vib=$useVibration, sound=$useSound, tone=${toneHz}Hz, uri=$soundUri")
         val timings = pattern.split(",").mapNotNull { it.trim().toLongOrNull() }.filter { it > 0 }
@@ -231,6 +233,7 @@ class FlashManager(private val context: Context) {
                     val remaining = start + maxOf(totalMs, soundMs) + 50 - SystemClock.elapsedRealtime()
                     if (remaining > 0) delay(remaining)
                     speech?.join()
+                    onDone?.invoke()
                 } catch (e: CancellationException) {
                     // superseded by a newer pattern
                 } catch (e: Exception) {

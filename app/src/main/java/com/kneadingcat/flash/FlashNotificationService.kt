@@ -13,6 +13,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.telephony.PhoneStateListener
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -74,9 +77,11 @@ class FlashNotificationService : NotificationListenerService() {
             IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_ON) },
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
+        startCallStateListener()
     }
 
     override fun onDestroy() {
+        stopCallStateListener()
         stopCallFlash("service destroyed")
         cancelAllRepeats()
         try { unregisterReceiver(userPresentReceiver) } catch (e: Exception) {}
@@ -147,7 +152,7 @@ class FlashNotificationService : NotificationListenerService() {
         val packageConfigs = configIds
             .filter { id ->
                 prefs.getBoolean("${id}_enabled", true) &&
-                    FlashConfig.packages(prefs, id).let { it.isEmpty() || pkg in it }
+                    pkg in FlashConfig.packages(prefs, id)
             }
             .map { FlashConfigData.load(prefs, it) }
         if (packageConfigs.isEmpty()) return
@@ -176,6 +181,8 @@ class FlashNotificationService : NotificationListenerService() {
 
         // Silent config (no flash, vibration or sound): only logged above.
         if (!config.useFlash && !config.useVibration && !config.useSound) return
+        // A ringing call's alert has priority (a message would cut its loop).
+        if (ringingCallKey != null) return
 
         val now = SystemClock.elapsedRealtime()
         // Per config, so an "xxx" right after an "hhh" in the same app still alerts.
@@ -224,6 +231,10 @@ class FlashNotificationService : NotificationListenerService() {
     // ---- Incoming calls -----------------------------------------------------------------------
 
     private var ringingCallKey: String? = null
+    /** Alert playing for the ringing call, and the caller's name (for the spoken-name sound). */
+    private var ringingConfig: FlashConfigData? = null
+    private var ringingName = ""
+    private var ringingIsPhoneCall = false
     private var callFlashStartedAt = 0L
     private val callHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -239,41 +250,168 @@ class FlashNotificationService : NotificationListenerService() {
         return n.fullScreenIntent != null && !hasTimer
     }
 
+    // ---- Ordinary phone calls --------------------------------------------------------------
+    // Their notification can't be trusted to say whether the call is ringing (Samsung's in-call
+    // screen says "ongoing" while it rings, and looks different over the home screen or an app),
+    // so the phone's call state decides. Needs READ_PHONE_STATE; the caller's name still comes
+    // from the notification.
+
+    private var phoneCallState = TelephonyManager.CALL_STATE_IDLE
+    /** TelephonyCallback (Android 12+) or PhoneStateListener; null when not listening. */
+    private var callStateListener: Any? = null
+
+    /** Starts following the call state if the permission is granted (also called after it is). */
+    fun startCallStateListener() {
+        if (callStateListener != null || !Permissions.hasPhoneState(this)) return
+        val tm = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager ?: return
+        try {
+            callStateListener = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val cb = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
+                    override fun onCallStateChanged(state: Int) = onPhoneCallState(state)
+                }
+                tm.registerTelephonyCallback(mainExecutor, cb)
+                cb
+            } else {
+                @Suppress("DEPRECATION")
+                val l = object : PhoneStateListener() {
+                    @Deprecated("Deprecated in Java")
+                    override fun onCallStateChanged(state: Int, phoneNumber: String?) = onPhoneCallState(state)
+                }
+                @Suppress("DEPRECATION")
+                tm.listen(l, PhoneStateListener.LISTEN_CALL_STATE)
+                l
+            }
+            Log.d(TAG, "Following the phone call state")
+        } catch (e: SecurityException) {
+            Log.w(TAG, "No permission for the phone call state", e)
+        }
+    }
+
+    private fun stopCallStateListener() {
+        val tm = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager ?: return
+        when (val l = callStateListener) {
+            is TelephonyCallback -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) tm.unregisterTelephonyCallback(l)
+            is PhoneStateListener -> @Suppress("DEPRECATION") tm.listen(l, PhoneStateListener.LISTEN_NONE)
+        }
+        callStateListener = null
+    }
+
+    private fun onPhoneCallState(state: Int) {
+        phoneCallState = state
+        Log.d(TAG, "Phone call state: $state")
+        if (state == TelephonyManager.CALL_STATE_RINGING) {
+            if (AlertState.isPaused(this)) return
+            // The call's notification may already be posted (or arrives later: onNotificationPosted).
+            val sbn = try {
+                activeNotifications?.firstOrNull {
+                    it.notification.category == Notification.CATEGORY_CALL && isPhoneCallPackage(it.packageName)
+                }
+            } catch (e: Exception) { null }
+            sbn?.let { handleCallNotification(it) }
+        } else if (ringingIsPhoneCall) {
+            stopCallFlash(if (state == TelephonyManager.CALL_STATE_OFFHOOK) "phone call answered" else "phone call ended")
+        }
+    }
+
+    /** The phone app or the hidden screen that announces its calls. */
+    private fun isPhoneCallPackage(pkg: String) = pkg in IN_CALL_UI_PACKAGES || pkg == Permissions.phoneAppPackage(this)
+
+    /**
+     * With the permission: the phone's call state. Without it: the audio mode, which is RINGTONE
+     * while a phone call rings, but not when the ringer is silenced (Do Not Disturb, silent).
+     */
+    private fun isPhoneRinging(): Boolean =
+        if (callStateListener != null) phoneCallState == TelephonyManager.CALL_STATE_RINGING
+        else (getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).mode ==
+            android.media.AudioManager.MODE_RINGTONE
+
     private fun handleCallNotification(sbn: StatusBarNotification) {
-        val ringing = isRinging(sbn.notification)
+        val phoneCall = isPhoneCallPackage(sbn.packageName)
+        val ringing = if (phoneCall) isPhoneRinging() else isRinging(sbn.notification)
+        Log.d(TAG, "Call notification from ${sbn.packageName}: ringing=$ringing" +
+            (if (phoneCall) " (phone, state=$phoneCallState, listening=${callStateListener != null})" else ""))
         if (!ringing) {
             // Answered (now an in-progress call) or otherwise changed.
             if (sbn.key == ringingCallKey) stopCallFlash("call answered")
             return
         }
-        if (!AlertState.isCallFlashOn(this) || ringingCallKey == sbn.key) return
-        Log.d(TAG, "Incoming call from ${sbn.packageName}: flashing")
+        if (ringingCallKey == sbn.key) return
+        val pkg = callAppFor(sbn.packageName)
+
+        // Which alert lists this app under "Calls" and matches the caller? The caller's name is in
+        // the title on most phones, in the text on some (Samsung), so look at both.
+        val extras = sbn.notification.extras
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+        val conversation = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString() ?: ""
+        val prefs = getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
+        val candidates = (prefs.getStringSet("config_ids", emptySet()) ?: emptySet())
+            .filter { prefs.getBoolean("${it}_enabled", true) && pkg in FlashConfig.callPackages(prefs, it) }
+            .map { FlashConfigData.load(prefs, it) }
+        // Calls have no message: only "Who" counts.
+        val config = FilterMatcher.best(candidates, "", "$title | $text | $conversation", { "" }, { it.from }) ?: return
+        if (!isCurrentTimeInRange(config.start, config.end)) return
+
+        val caller = title.ifEmpty { appLabel(pkg) }
+        AlertHistory.add(this, config.id, listOf(
+            AlertHistory.Entry(System.currentTimeMillis(), caller, getString(R.string.history_call, appLabel(pkg)))))
+        if (!config.useFlash && !config.useVibration && !config.useSound) return
+
+        Log.d(TAG, "Incoming call from $pkg: alert ${config.id}")
+        flashManager.stop() // a message alert may be playing
         ringingCallKey = sbn.key
+        ringingConfig = config
+        ringingName = caller
+        ringingIsPhoneCall = phoneCall
         callFlashStartedAt = SystemClock.elapsedRealtime()
         // Face down is checked once, when the call starts.
         if (AlertState.isFaceDownOnly(this)) {
             faceDownDetector.check { faceDown ->
-                if (faceDown) callFlashLoop() else { Log.d(TAG, "Not face down: no call flash"); ringingCallKey = null }
+                if (faceDown) callFlashLoop(sbn.key) else { Log.d(TAG, "Not face down: no call alert"); stopCallFlash("not face down") }
             }
-        } else callFlashLoop()
+        } else callFlashLoop(sbn.key)
     }
 
-    /** Plays the call pattern back to back until the call stops ringing (max [CALL_FLASH_MAX_MS]). */
-    private fun callFlashLoop() {
-        if (ringingCallKey == null) return
+    /**
+     * Phone calls are often announced by a hidden in-call screen rather than the phone app the
+     * user picked (Samsung: com.samsung.android.incallui), so count those as the default dialer.
+     */
+    private fun callAppFor(pkg: String): String {
+        if (pkg !in IN_CALL_UI_PACKAGES) return pkg
+        return try {
+            (getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager).defaultDialerPackage ?: pkg
+        } catch (e: Exception) { pkg }
+    }
+
+    /**
+     * Plays the alert's "Alert with" round after round until the call is answered, declined or
+     * missed (max [CALL_FLASH_MAX_MS]). Each round starts when the previous one has finished,
+     * so a tone or the spoken name is never cut.
+     */
+    private fun callFlashLoop(key: String) {
+        val c = ringingConfig
+        if (ringingCallKey != key || c == null) return
+        // A phone call that was answered may not update its notification: check the call state too.
+        if (ringingIsPhoneCall && !isPhoneRinging()) {
+            stopCallFlash("phone stopped ringing")
+            return
+        }
         if (AlertState.isPaused(this) ||
             SystemClock.elapsedRealtime() - callFlashStartedAt > CALL_FLASH_MAX_MS) {
             stopCallFlash("paused or time limit")
             return
         }
-        flashManager.playPattern(CALL_PATTERN.pattern, true, false, false)
-        callHandler.postDelayed({ callFlashLoop() }, CALL_PATTERN.totalMs + 300)
+        flashManager.playPattern(c.pattern, c.useFlash, c.useVibration, c.useSound, c.toneHz, c.soundUri,
+            if (c.speakName) ringingName else null) {
+            callHandler.postDelayed({ callFlashLoop(key) }, CALL_ROUND_GAP_MS)
+        }
     }
 
     private fun stopCallFlash(reason: String) {
         if (ringingCallKey == null) return
         Log.d(TAG, "Call flash stopped: $reason")
         ringingCallKey = null
+        ringingConfig = null
         callHandler.removeCallbacksAndMessages(null)
         flashManager.stop()
     }
@@ -397,7 +535,13 @@ class FlashNotificationService : NotificationListenerService() {
         // Notification.EXTRA_CALL_TYPE / CallStyle.CALL_TYPE_INCOMING (API 31), as literals for older SDKs.
         private const val EXTRA_CALL_TYPE = "android.callType"
         private const val CALL_TYPE_INCOMING = 1
-        private val CALL_PATTERN = PatternPreset(R.string.pattern_alarm, listOf(300, 150, 300, 150, 300, 600))
+        private const val CALL_ROUND_GAP_MS = 300L
+        /** Packages that post the ringing notification for ordinary phone calls on behalf of the dialer. */
+        private val IN_CALL_UI_PACKAGES = setOf(
+            "com.samsung.android.incallui", "com.android.incallui", "com.android.server.telecom", "com.android.phone"
+        )
+        /** Pattern of the alert created from the old "flash on incoming calls" setting. */
+        val CALL_PATTERN = PatternPreset(R.string.pattern_alarm, listOf(300, 150, 300, 150, 300, 600))
 
         /** Repeat interval choices in minutes (0 = off). */
         val REPEAT_OPTIONS = listOf(0, 1, 2, 5, 10, 15)

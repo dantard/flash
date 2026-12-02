@@ -41,8 +41,12 @@ class FlashConfigAdapter(
         val details: View = view.findViewById(R.id.details)
         val tvName: TextView = view.findViewById(R.id.tvAppName)
         val tvFilter: TextView = view.findViewById(R.id.tvFilter)
-        val tvApps: TextView = view.findViewById(R.id.tvApps)
-        val appIcons: android.widget.LinearLayout = view.findViewById(R.id.appIcons)
+        val rowMsgApps: View = view.findViewById(R.id.rowMsgApps)
+        val msgAppIcons: android.widget.LinearLayout = view.findViewById(R.id.msgAppIcons)
+        val tvMsgApps: TextView = view.findViewById(R.id.tvMsgApps)
+        val rowCallApps: View = view.findViewById(R.id.rowCallApps)
+        val callAppIcons: android.widget.LinearLayout = view.findViewById(R.id.callAppIcons)
+        val tvCallApps: TextView = view.findViewById(R.id.tvCallApps)
         val rowFilter: View = view.findViewById(R.id.rowFilter)
         val filtersBlock: View = view.findViewById(R.id.filtersBlock)
         val tvPattern: TextView = view.findViewById(R.id.tvPattern)
@@ -65,7 +69,8 @@ class FlashConfigAdapter(
         holder.ivIcon.setImageDrawable(leadingIcon(holder.itemView, config))
         // Who first, then in which apps.
         holder.tvName.text = title(holder.itemView.context, config)
-        bindApps(holder, config)
+        bindApps(holder.rowMsgApps, holder.msgAppIcons, holder.tvMsgApps, config.apps)
+        bindApps(holder.rowCallApps, holder.callAppIcons, holder.tvCallApps, config.callApps)
         val strong = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurface)
         val words = FlashConfig.splitNames(config.filterText)
         holder.tvFilter.text = words.joinToString(holder.itemView.context.getString(R.string.or_joiner)) { "“$it”" }
@@ -162,31 +167,28 @@ class FlashConfigAdapter(
 
     /** A person's initial; an "anyone" alert shows its (first) app instead. */
     private fun leadingIcon(view: View, config: FlashConfig): android.graphics.drawable.Drawable? {
-        val who = config.senders.firstOrNull() ?: return config.apps.firstOrNull()?.icon
+        val who = config.nickname.ifEmpty { null } ?: config.senders.firstOrNull()
+            ?: return (config.apps + config.callApps).firstOrNull()?.icon
         return LetterAvatar(who,
             MaterialColors.getColor(view, com.google.android.material.R.attr.colorPrimaryContainer),
             MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnPrimaryContainer))
     }
 
-    /** Up to [MAX_APP_ICONS] small icons and the app names, or "Any app". */
-    private fun bindApps(holder: ViewHolder, config: FlashConfig) {
-        val ctx = holder.itemView.context
+    /** One row (messages or calls): up to [MAX_APP_ICONS] small icons and the names; hidden if none. */
+    private fun bindApps(row: View, icons: android.widget.LinearLayout, names: TextView, apps: List<AlertApp>) {
+        row.visibility = if (apps.isEmpty()) View.GONE else View.VISIBLE
+        icons.removeAllViews()
+        val ctx = row.context
         val d = ctx.resources.displayMetrics.density
-        holder.appIcons.removeAllViews()
-        // An "anyone" alert already shows its first app as the big icon.
-        val shown = if (config.senders.isEmpty()) config.apps.drop(1) else config.apps
-        for (app in shown.take(MAX_APP_ICONS)) {
-            holder.appIcons.addView(ImageView(ctx).apply {
+        for (app in apps.take(MAX_APP_ICONS)) {
+            icons.addView(ImageView(ctx).apply {
                 setImageDrawable(app.icon)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 layoutParams = android.widget.LinearLayout.LayoutParams((16 * d).toInt(), (16 * d).toInt())
                     .apply { marginEnd = (4 * d).toInt() }
             })
         }
-        holder.tvApps.text = if (config.apps.isEmpty()) ctx.getString(R.string.any_app)
-                             else config.apps.joinToString(", ") { it.name }
-        // In an "anyone" alert the title already names the apps.
-        holder.tvApps.visibility = if (config.senders.isEmpty() && config.apps.isNotEmpty()) View.GONE else View.VISIBLE
+        names.text = apps.joinToString(", ") { it.name }
     }
 
     private val soundTitles = HashMap<String, String>()
@@ -242,11 +244,8 @@ class FlashConfigAdapter(
         private const val PAUSED_ALPHA = 0.5f
         private const val MAX_APP_ICONS = 4
 
-        /** "Mom, Dad", or for an alert from anyone, its apps ("WhatsApp, Telegram"). */
-        fun title(context: android.content.Context, config: FlashConfig): String = when {
-            config.senders.isNotEmpty() -> config.senders.joinToString(", ")
-            config.apps.isNotEmpty() -> config.apps.joinToString(", ") { it.name }
-            else -> context.getString(R.string.anyone)
-        }
+        /** The nickname, else who the alert is for ("Mom, Dad"), else "Anyone". */
+        fun title(context: android.content.Context, config: FlashConfig): String =
+            config.nickname.ifEmpty { config.senders.joinToString(", ").ifEmpty { context.getString(R.string.anyone) } }
     }
 }

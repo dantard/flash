@@ -48,13 +48,27 @@ import java.util.UUID
 class ConfigEditorActivity : AppCompatActivity() {
 
     private var configId: String? = null
-    /** Packages this alert applies to; empty = any app. */
+    /** Packages whose messages trigger this alert; empty = no messages. */
     private val apps = mutableListOf<String>()
+    /** Packages whose incoming calls trigger this alert; empty = no calls. */
+    private val callApps = mutableListOf<String>()
     private lateinit var appChips: ChipGroup
     private lateinit var tvAppsHelper: TextView
+    private lateinit var callAppChips: ChipGroup
+    private lateinit var tvCallAppsHelper: TextView
+    private lateinit var btnPhonePermission: Button
+    /** Asked once per editor session, when the phone app is added to Calls. */
+    private var phonePermissionAsked = false
+
+    private val requestPhoneState = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) FlashNotificationService.instance?.startCallStateListener()
+        else Snackbar.make(callAppChips, getString(R.string.phone_permission_denied), Snackbar.LENGTH_LONG).show()
+        updatePhonePermission()
+    }
     private var startTime = "00:00"
     private var endTime = "23:59"
 
+    private lateinit var etNickname: EditText
     private lateinit var etFilter: EditText
     private lateinit var etFrom: EditText
 
@@ -110,13 +124,17 @@ class ConfigEditorActivity : AppCompatActivity() {
     }
     private var initialState = ""
 
-    private val pickApps = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
-        val chosen = result.data?.getStringArrayExtra(AppPickerActivity.EXTRA_PACKAGES) ?: return@registerForActivityResult
-        apps.clear()
-        apps.addAll(chosen)
-        renderAppChips()
-    }
+    private val pickApps = appPicker { apps }
+    private val pickCallApps = appPicker { callApps }
+
+    /** Picker whose result replaces the list [target] returns. */
+    private fun appPicker(target: () -> MutableList<String>) =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+            val chosen = result.data?.getStringArrayExtra(AppPickerActivity.EXTRA_PACKAGES) ?: return@registerForActivityResult
+            target().apply { clear(); addAll(chosen) }
+            renderAppChips()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -148,6 +166,11 @@ class ConfigEditorActivity : AppCompatActivity() {
         configId = intent.getStringExtra("CONFIG_ID")
         appChips = findViewById(R.id.appChips)
         tvAppsHelper = findViewById(R.id.tvAppsHelper)
+        callAppChips = findViewById(R.id.callAppChips)
+        tvCallAppsHelper = findViewById(R.id.tvCallAppsHelper)
+        btnPhonePermission = findViewById(R.id.btnPhonePermission)
+        btnPhonePermission.setOnClickListener { askPhonePermission(fromButton = true) }
+        etNickname = findViewById(R.id.etNickname)
         etFilter = findViewById(R.id.etFilter)
         etFrom = findViewById(R.id.etFrom)
         findViewById<TextInputLayout>(R.id.tilFrom).setEndIconOnClickListener {
@@ -181,6 +204,8 @@ class ConfigEditorActivity : AppCompatActivity() {
         if (configId != null) {
             // Uninstalled apps are dropped from the list.
             apps.addAll(FlashConfig.packages(prefs, configId!!).filter { appLabel(it) != null })
+            callApps.addAll(FlashConfig.callPackages(prefs, configId!!).filter { appLabel(it) != null })
+            etNickname.setText(prefs.getString("${configId}_nickname", ""))
             etFilter.setText(prefs.getString("${configId}_filter", ""))
             etFrom.setText(prefs.getString("${configId}_from", ""))
             val stored = prefs.getString("${configId}_pattern", null)
@@ -256,35 +281,67 @@ class ConfigEditorActivity : AppCompatActivity() {
         packageManager.getApplicationInfo(pkg, 0).loadLabel(packageManager).toString()
     } catch (e: PackageManager.NameNotFoundException) { null }
 
-    /** One chip per chosen app (tap the x to remove it), then "Add apps". */
     private fun renderAppChips() {
-        appChips.removeAllViews()
+        renderAppChips(appChips, apps, pickApps, R.string.picker_title)
+        tvAppsHelper.setText(if (apps.isEmpty()) R.string.apps_helper_none else R.string.apps_helper)
+        renderAppChips(callAppChips, callApps, pickCallApps, R.string.picker_title_calls)
+        tvCallAppsHelper.setText(if (callApps.isEmpty()) R.string.call_apps_helper_none else R.string.call_apps_helper)
+        updatePhonePermission()
+        // Ask as soon as the phone app is added (once), rather than leaving a silent gap.
+        if (needsPhonePermission() && !phonePermissionAsked) askPhonePermission(fromButton = false)
+    }
+
+    private fun needsPhonePermission(): Boolean =
+        !Permissions.hasPhoneState(this) && Permissions.phoneAppPackage(this)?.let { it in callApps } == true
+
+    private fun updatePhonePermission() {
+        if (::btnPhonePermission.isInitialized)
+            btnPhonePermission.visibility = if (needsPhonePermission()) View.VISIBLE else View.GONE
+    }
+
+    /** Asks for the phone-state permission; once Android stops showing the prompt, the button opens app settings. */
+    private fun askPhonePermission(fromButton: Boolean) {
+        val canPrompt = !phonePermissionAsked ||
+            shouldShowRequestPermissionRationale(android.Manifest.permission.READ_PHONE_STATE)
+        phonePermissionAsked = true
+        if (canPrompt) requestPhoneState.launch(android.Manifest.permission.READ_PHONE_STATE)
+        else if (fromButton) startActivity(Permissions.appSettingsIntent(this))
+    }
+
+    /** One chip per chosen app (tap the x to remove it), then "Add apps". */
+    private fun renderAppChips(
+        group: ChipGroup, list: MutableList<String>,
+        picker: androidx.activity.result.ActivityResultLauncher<Intent>, pickerTitle: Int
+    ) {
+        group.removeAllViews()
         val pm = packageManager
-        apps.sortBy { (appLabel(it) ?: it).lowercase() }
-        for (pkg in apps) {
+        list.sortBy { (appLabel(it) ?: it).lowercase() }
+        for (pkg in list.toList()) {
             val info = try { pm.getApplicationInfo(pkg, 0) } catch (e: PackageManager.NameNotFoundException) { continue }
-            appChips.addView(Chip(this).apply {
+            group.addView(Chip(this).apply {
+                setEnsureMinTouchTargetSize(false)
                 text = info.loadLabel(pm)
                 chipIcon = info.loadIcon(pm)
                 isChipIconVisible = true
                 isCloseIconVisible = true
                 closeIconContentDescription = getString(R.string.remove_app, text)
                 setOnCloseIconClickListener {
-                    apps.remove(pkg)
+                    list.remove(pkg)
                     renderAppChips()
                 }
             })
         }
-        appChips.addView(Chip(this, null, com.google.android.material.R.attr.chipStyle).apply {
-            text = getString(if (apps.isEmpty()) R.string.choose_apps else R.string.add_apps)
+        group.addView(Chip(this).apply {
+            setEnsureMinTouchTargetSize(false)
+            text = getString(if (list.isEmpty()) R.string.choose_apps else R.string.add_apps)
             setChipIconResource(R.drawable.ic_add)
             isChipIconVisible = true
             setOnClickListener {
-                pickApps.launch(Intent(this@ConfigEditorActivity, AppPickerActivity::class.java)
-                    .putExtra(AppPickerActivity.EXTRA_PACKAGES, apps.toTypedArray()))
+                picker.launch(Intent(this@ConfigEditorActivity, AppPickerActivity::class.java)
+                    .putExtra(AppPickerActivity.EXTRA_PACKAGES, list.toTypedArray())
+                    .putExtra(AppPickerActivity.EXTRA_TITLE, getString(pickerTitle)))
             }
         })
-        tvAppsHelper.setText(if (apps.isEmpty()) R.string.apps_helper_any else R.string.apps_helper)
     }
 
     private fun contactName(uri: Uri): String? = try {
@@ -303,7 +360,7 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     /** Everything the user can edit, to detect unsaved changes. */
     private fun currentState(): String = listOf(
-        apps.joinToString(","), etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
+        etNickname.text.toString(), apps.joinToString(","), callApps.joinToString(","), etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
         cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(), soundUri,
         speakName, repeatMinutes
     ).joinToString("|")
@@ -322,9 +379,9 @@ class ConfigEditorActivity : AppCompatActivity() {
     }
 
     private fun saveConfig() {
-        // Anyone in any app would flash for every notification on the phone.
-        if (apps.isEmpty() && FlashConfig.splitNames(etFrom.text.toString()).isEmpty()) {
-            Snackbar.make(appChips, getString(R.string.need_who_or_app), Snackbar.LENGTH_LONG).show()
+        // Without apps nothing can trigger the alert.
+        if (apps.isEmpty() && callApps.isEmpty()) {
+            Snackbar.make(appChips, getString(R.string.need_an_app), Snackbar.LENGTH_LONG).show()
             return
         }
         val prefs = getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
@@ -340,6 +397,8 @@ class ConfigEditorActivity : AppCompatActivity() {
             putStringSet("config_ids", configIds)
             putString("${id}_packages", apps.joinToString(","))
             remove("${id}_package") // single-app key from older versions
+            putString("${id}_call_packages", callApps.joinToString(","))
+            putString("${id}_nickname", etNickname.text.toString().trim())
             putString("${id}_filter", filter)
             putString("${id}_from", etFrom.text.toString().trim())
             putString("${id}_pattern", pattern)
@@ -394,6 +453,8 @@ class ConfigEditorActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (::btnExactAlarm.isInitialized) updateExactAlarmHint()
+        updatePhonePermission() // may have been granted in app settings
+        if (Permissions.hasPhoneState(this)) FlashNotificationService.instance?.startCallStateListener()
     }
 
     private fun setToneHz(hz: Int) {
@@ -439,7 +500,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     /** Name said in previews: the first sender in "From", else the first app's name. */
     private fun sampleName(): String =
         FlashConfig.splitNames(etFrom.text.toString()).firstOrNull()
-            ?: apps.firstNotNullOfOrNull { appLabel(it) } ?: getString(R.string.app_name)
+            ?: (apps + callApps).firstNotNullOfOrNull { appLabel(it) } ?: getString(R.string.app_name)
 
     private fun launchSoundPicker() {
         val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)

@@ -76,16 +76,6 @@ class SettingsActivity : AppCompatActivity() {
         swFace.setOnCheckedChangeListener { _, checked -> AlertState.setFaceDownOnly(this, checked) }
         rowFaceDown.setOnClickListener { swFace.toggle() }
 
-        // Incoming calls
-        val rowCall = findViewById<View>(R.id.rowCallFlash)
-        setRow(rowCall, R.drawable.ic_call, getString(R.string.set_calls),
-            getString(R.string.set_calls_sum))
-        val swCall = rowCall.findViewById<MaterialSwitch>(R.id.rowSwitch)
-        swCall.visibility = View.VISIBLE
-        swCall.isChecked = AlertState.isCallFlashOn(this)
-        swCall.setOnCheckedChangeListener { _, checked -> AlertState.setCallFlashOn(this, checked) }
-        rowCall.setOnClickListener { swCall.toggle() }
-
         setupFlashAndSound()
 
         rowNotif.setOnClickListener { open(Permissions.notificationAccessIntent()) }

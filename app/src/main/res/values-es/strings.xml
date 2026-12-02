@@ -32,7 +32,7 @@
     <string name="time_to">Hasta %1$s</string>
     <string name="section_repeat">Repetir hasta verlo</string>
     <string name="repeat_hint">Repetir</string>
-    <string name="repeat_helper">Se detiene al descartar la notificación, al desbloquear el teléfono o tras 10 repeticiones</string>
+    <string name="repeat_helper">Solo mensajes. Se detiene al descartar la notificación, al desbloquear el teléfono o tras 10 repeticiones</string>
     <string name="repeat_off">No</string>
     <string name="repeat_every_minute">Cada minuto</string>
     <string name="repeat_every_minutes">Cada %1$d minutos</string>
@@ -57,9 +57,9 @@
     <string name="status_on">Avisos activos</string>
     <string name="status_paused">Avisos en pausa</string>
     <string name="status_tap_resume">Toca para reanudar</string>
-    <string name="status_add_first">Añade una app para empezar</string>
-    <string name="status_watching_one">Vigilando 1 app</string>
-    <string name="status_watching">Vigilando %1$d de %2$d apps</string>
+    <string name="status_add_first">Añade un aviso para empezar</string>
+    <string name="status_watching_one">1 aviso activo</string>
+    <string name="status_watching">%1$d de %2$d avisos activos</string>
     <string name="cond_screen_off">solo con pantalla apagada</string>
     <string name="cond_face_down">solo boca abajo</string>
     <string name="test_alert">Probar aviso</string>
@@ -85,8 +85,6 @@
     <string name="set_screen_off_sum">No avisar mientras usas el teléfono</string>
     <string name="set_face_down">Solo boca abajo</string>
     <string name="set_face_down_sum">La posición solo se comprueba cuando llega una notificación, para ahorrar batería</string>
-    <string name="set_calls">Flash con llamadas entrantes</string>
-    <string name="set_calls_sum">Parpadea mientras suena una llamada de cualquier app, hasta que contestes o la rechaces</string>
     <string name="set_torch">Brillo de la linterna</string>
     <string name="set_torch_sum">Bájalo para un destello más suave de noche</string>
     <string name="set_torch_unsupported">El flash de este teléfono no permite regular el brillo</string>
@@ -166,20 +164,28 @@
     <string name="set_dnd_only">Solo en No molestar</string>
     <string name="set_dnd_only_sum">Avisar solo cuando No molestar está activado</string>
     <string name="cond_dnd">solo en No molestar</string>
-    <string name="settings_calls">Llamadas</string>
 
     <!-- Avisos por persona -->
+    <string name="nickname_hint">Apodo</string>
+    <string name="nickname_helper">Nombre que se muestra en la lista. Vacío: los nombres de los contactos</string>
     <string name="section_who">Quién</string>
-    <string name="section_apps">En estas apps</string>
-    <string name="section_message">Mensaje</string>
-    <string name="apps_helper">Solo notificaciones de estas apps</string>
-    <string name="apps_helper_any">Ninguna app elegida: cualquier app</string>
+    <string name="section_apps">Apps</string>
+    <string name="apps_helper">Mensajes de estas apps</string>
     <string name="choose_apps">Elegir apps</string>
     <string name="add_apps">Añadir apps</string>
     <string name="remove_app">Quitar %1$s</string>
-    <string name="need_who_or_app">Elige para quién es, o al menos una app</string>
-    <string name="any_app">Cualquier app</string>
     <string name="anyone">Cualquiera</string>
+    <string name="section_messages">Mensajes</string>
+    <string name="phone_permission_button">Permitir detectar llamadas</string>
+    <string name="phone_permission_denied">Sin este permiso, las llamadas telefónicas normales no activarán el aviso</string>
+    <string name="section_calls">Llamadas</string>
+    <string name="picker_title_calls">Elige apps de llamadas</string>
+    <string name="apps_helper_none">Sin apps: los mensajes no activan este aviso</string>
+    <string name="call_apps_helper">Mientras suena una llamada de estas apps, \"Avisar con\" se repite hasta que contestes o la rechaces</string>
+    <string name="call_apps_helper_none">Sin apps: las llamadas no activan este aviso</string>
+    <string name="need_an_app">Elige al menos una app para mensajes o llamadas</string>
+    <string name="no_apps">Ninguna app</string>
+    <string name="history_call">Llamada (%1$s)</string>
     <string name="action_done">Hecho</string>
     <plurals name="apps_selected">
         <item quantity="one">%d app seleccionada</item>

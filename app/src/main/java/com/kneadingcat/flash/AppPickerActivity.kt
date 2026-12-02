@@ -22,7 +22,7 @@ import com.google.android.material.appbar.AppBarLayout
 
 /**
  * Chooses the apps an alert applies to (several at once). In: [EXTRA_PACKAGES] already chosen.
- * Out: [EXTRA_PACKAGES] with the new choice; may be empty (= any app).
+ * Out: [EXTRA_PACKAGES] with the new choice; may be empty.
  */
 class AppPickerActivity : AppCompatActivity() {
     private val selected = LinkedHashSet<String>()
@@ -54,6 +54,7 @@ class AppPickerActivity : AppCompatActivity() {
         val noResults = findViewById<View>(R.id.tvNoResults)
         val etSearch = findViewById<EditText>(R.id.etSearch)
 
+        intent.getStringExtra(EXTRA_TITLE)?.let { supportActionBar?.title = it }
         intent.getStringArrayExtra(EXTRA_PACKAGES)?.let { selected.addAll(it) }
         // Apps chosen when the picker opened stay listed first.
         val initiallySelected = selected.toSet()
@@ -90,7 +91,7 @@ class AppPickerActivity : AppCompatActivity() {
 
     private fun updateSubtitle() {
         supportActionBar?.subtitle =
-            if (selected.isEmpty()) getString(R.string.any_app)
+            if (selected.isEmpty()) getString(R.string.no_apps)
             else resources.getQuantityString(R.plurals.apps_selected, selected.size, selected.size)
     }
 
@@ -108,6 +109,7 @@ class AppPickerActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_PACKAGES = "PACKAGES"
+        const val EXTRA_TITLE = "TITLE"
     }
 
     private fun getInstalledApps(): List<AppInfo> {

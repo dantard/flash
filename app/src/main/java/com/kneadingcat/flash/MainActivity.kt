@@ -186,16 +186,16 @@ class MainActivity : AppCompatActivity() {
 
         configs.clear()
         for (id in configIds) {
-            if (!prefs.contains("${id}_packages") && !prefs.contains("${id}_package")) continue
-            val packages = FlashConfig.packages(prefs, id)
             // Uninstalled apps drop out; an alert whose apps are all gone is hidden.
-            val apps = packages.mapNotNull { pkg ->
+            fun installed(packages: List<String>) = packages.mapNotNull { pkg ->
                 try {
                     val appInfo = pm.getApplicationInfo(pkg, 0)
                     AlertApp(pkg, appInfo.loadLabel(pm).toString(), appInfo.loadIcon(pm))
                 } catch (e: PackageManager.NameNotFoundException) { null }
-            }
-            if (packages.isNotEmpty() && apps.isEmpty()) continue
+            }.sortedBy { it.name.lowercase() }
+            val apps = installed(FlashConfig.packages(prefs, id))
+            val callApps = installed(FlashConfig.callPackages(prefs, id))
+            if (apps.isEmpty() && callApps.isEmpty()) continue
             val filterText = prefs.getString("${id}_filter", "") ?: ""
             val fromFilter = prefs.getString("${id}_from", "") ?: ""
             val pattern = prefs.getString("${id}_pattern", "200,200") ?: "200,200"
@@ -210,11 +210,12 @@ class MainActivity : AppCompatActivity() {
             val soundUri = prefs.getString("${id}_sound_uri", "") ?: ""
             val speakName = prefs.getBoolean("${id}_speak_name", false)
 
-            configs.add(FlashConfig(id, apps.sortedBy { it.name.lowercase() }, pattern, filterText, fromFilter, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes, soundUri, speakName))
+            configs.add(FlashConfig(id, apps, callApps, pattern, filterText, fromFilter, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes, soundUri, speakName,
+                prefs.getString("${id}_nickname", "") ?: ""))
         }
         // By person; "anyone" alerts after, ordered by their first app.
-        configs.sortWith(compareBy<FlashConfig> { it.senders.isEmpty() }
-            .thenBy { FilterMatcher.normalize(it.senders.firstOrNull() ?: it.apps.firstOrNull()?.name ?: "") })
+        configs.sortWith(compareBy<FlashConfig> { it.nickname.isEmpty() && it.senders.isEmpty() }
+            .thenBy { FilterMatcher.normalize(it.nickname.ifEmpty { it.senders.firstOrNull() ?: (it.apps + it.callApps).firstOrNull()?.name ?: "" }) })
         adapter.updateData(configs)
         refreshHeader()
     }
@@ -299,7 +300,7 @@ class MainActivity : AppCompatActivity() {
         ids.remove(id)
         prefs.edit().apply {
             putStringSet("config_ids", ids)
-            listOf("package", "packages", "filter", "from", "pattern", "start_time", "end_time", "enabled",
+            listOf("package", "packages", "call_packages", "nickname", "filter", "from", "pattern", "start_time", "end_time", "enabled",
                 "use_flash", "use_vibration", "use_sound", "tone_hz", "sound_uri", "speak_name",
                 "screen_off_only", "repeat_min").forEach { remove("${id}_$it") }
             apply()

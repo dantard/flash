@@ -62,22 +62,6 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
-                android:text="@string/settings_calls" />
-
-            <com.google.android.material.card.MaterialCardView
-                style="?attr/materialCardViewFilledStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardCornerRadius="24dp">
-
-                <include android:id="@+id/rowCallFlash" layout="@layout/item_setting_row" />
-            </com.google.android.material.card.MaterialCardView>
-
-            <TextView
-                style="@style/SectionLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
                 android:text="@string/settings_flash_sound" />
 
             <com.google.android.material.card.MaterialCardView

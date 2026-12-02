@@ -22,6 +22,19 @@ object Permissions {
     fun canScheduleExactAlarms(context: Context): Boolean =
         FlashNotificationService.canScheduleExactAlarms(context)
 
+    /** Needed to tell when an ordinary phone call rings, is answered or ends. */
+    fun hasPhoneState(context: Context): Boolean =
+        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_PHONE_STATE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** The phone app (default dialer), whose calls need [hasPhoneState]. */
+    fun phoneAppPackage(context: Context): String? = try {
+        (context.getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager).defaultDialerPackage
+    } catch (e: Exception) { null }
+
+    fun appSettingsIntent(context: Context) =
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+
     fun notificationAccessIntent() = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
 
     @android.annotation.SuppressLint("BatteryLife")

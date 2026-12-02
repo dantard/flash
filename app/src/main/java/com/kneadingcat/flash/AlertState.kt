@@ -38,9 +38,42 @@ object AlertState {
             filter != android.app.NotificationManager.INTERRUPTION_FILTER_UNKNOWN
     }
 
-    /** Flash while a call is ringing (Phone app, WhatsApp, Telegram... any call notification). */
-    fun isCallFlashOn(context: Context): Boolean = prefs(context).getBoolean("call_flash", false)
-    fun setCallFlashOn(context: Context, v: Boolean) = prefs(context).edit().putBoolean("call_flash", v).apply()
+    /** Apps commonly used for calls, offered when turning the old call setting into an alert. */
+    private val KNOWN_CALL_APPS = listOf(
+        "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.thoughtcrime.securesms",
+        "com.facebook.orca", "com.viber.voip", "com.skype.raider", "com.google.android.apps.tachyon"
+    )
+
+    /**
+     * The old global "flash on incoming calls" switch becomes an alert: anyone, calls from the
+     * phone app and the installed call apps, flash only, with the old call pattern. Runs once.
+     */
+    fun migrateCallFlash(context: Context) {
+        val p = prefs(context)
+        if (!p.contains("call_flash")) return
+        val wasOn = p.getBoolean("call_flash", false)
+        val edit = p.edit().remove("call_flash")
+        if (wasOn) {
+            val pm = context.packageManager
+            val dialer = try {
+                (context.getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager).defaultDialerPackage
+            } catch (e: Exception) { null }
+            val apps = (listOfNotNull(dialer) + KNOWN_CALL_APPS).distinct().filter {
+                try { pm.getApplicationInfo(it, 0); true } catch (e: Exception) { false }
+            }
+            if (apps.isNotEmpty()) {
+                val id = java.util.UUID.randomUUID().toString()
+                val ids = (p.getStringSet("config_ids", emptySet()) ?: emptySet()) + id
+                edit.putStringSet("config_ids", ids)
+                    .putString("${id}_packages", "")
+                    .putString("${id}_call_packages", apps.joinToString(","))
+                    .putString("${id}_pattern", FlashNotificationService.CALL_PATTERN.pattern)
+                    .putBoolean("${id}_use_flash", true)
+                    .putBoolean("${id}_enabled", true)
+            }
+        }
+        edit.apply()
+    }
 
     /** Short description of the global conditions, for the status card. */
     fun conditionsSummary(context: Context): String = listOfNotNull(
