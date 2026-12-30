@@ -207,4 +207,5 @@
     <string name="from_notifications_no_access">Flash no puede ver las notificaciones: activa su acceso a notificaciones.</string>
     <string name="from_notifications_create">Crear alertas</string>
     <string name="from_notifications_create_count">Crear %1$d alertas</string>
+    <string name="blink_channel">Parpadeo de pantalla</string>
 </resources>

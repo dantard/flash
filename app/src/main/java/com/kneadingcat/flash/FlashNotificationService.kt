@@ -231,14 +231,18 @@ class FlashNotificationService : NotificationListenerService() {
      * and alert only if the phone is lying screen-down. Otherwise alert straight away.
      */
     private fun playIfPositionAllows(c: FlashConfigData, name: String, readText: String? = null) {
-        if (!AlertState.isFaceDownOnly(this)) return play(c, name, readText)
-        faceDownDetector.check { faceDown ->
-            if (faceDown) play(c, name, readText) else Log.d(TAG, "Not face down: skipping alert")
+        if (!AlertState.isFaceDownOnly(this) && !c.useFlash) return play(c, name, readText)
+        // Face up with the flash on: the screen flashes instead of the light, through a short notification.
+        faceDownDetector.check { faceDown, faceUp ->
+            if (AlertState.isFaceDownOnly(this) && !faceDown) { Log.d(TAG, "Not face down: skipping alert"); return@check }
+            play(c, name, readText, screenFlash = faceUp && c.useFlash)
         }
     }
 
-    private fun play(c: FlashConfigData, name: String, readText: String? = null) {
-        flashManager.playPattern(c.pattern, c.useFlash, c.useVibration, c.useSound, c.toneHz, c.soundUri,
+    /** [screenFlash]: the screen blinks (see ScreenBlink) and the light stays off. */
+    private fun play(c: FlashConfigData, name: String, readText: String? = null, screenFlash: Boolean = false) {
+        if (screenFlash) ScreenBlink.fire(this)
+        flashManager.playPattern(c.pattern, c.useFlash && !screenFlash, c.useVibration, c.useSound, c.toneHz, c.soundUri,
             if (c.speakName) name else null, readText)
     }
 
@@ -391,7 +395,7 @@ class FlashNotificationService : NotificationListenerService() {
         callFlashStartedAt = SystemClock.elapsedRealtime()
         // Face down is checked once, when the call starts.
         if (AlertState.isFaceDownOnly(this)) {
-            faceDownDetector.check { faceDown ->
+            faceDownDetector.check { faceDown, _ ->
                 if (faceDown) callFlashLoop(sbn.key) else { Log.d(TAG, "Not face down: no call alert"); stopCallFlash("not face down") }
             }
         } else callFlashLoop(sbn.key)
