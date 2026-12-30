@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -18,6 +17,12 @@ import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.color.MaterialColors
+import android.view.Gravity
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 
 /**
  * Lists the notifications open now, to turn the ticked ones into alerts: one per app, opened in
@@ -134,28 +139,85 @@ class NotificationsToAlertsActivity : AppCompatActivity() {
     }
 
     private inner class Adapter : RecyclerView.Adapter<Adapter.Holder>() {
-        inner class Holder(val box: MaterialCheckBox) : RecyclerView.ViewHolder(box)
+        inner class Holder(val card: MaterialCardView) : RecyclerView.ViewHolder(card) {
+            val icon: ImageView = card.findViewWithTag("icon")
+            val app: TextView = card.findViewWithTag("app")
+            val sender: TextView = card.findViewWithTag("sender")
+            val text: TextView = card.findViewWithTag("text")
+            val box: MaterialCheckBox = card.findViewWithTag("box")
+        }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            val box = MaterialCheckBox(parent.context).apply {
-                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                val pad = (16 * resources.displayMetrics.density).toInt()
-                setPadding(pad, pad / 2, pad, pad / 2)
-                maxLines = 3
+            val ctx = parent.context
+            val dp = ctx.resources.displayMetrics.density
+            fun px(v: Int) = (v * dp).toInt()
+            val card = MaterialCardView(ctx).apply {
+                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    setMargins(px(12), px(4), px(12), px(4))
+                }
+                isCheckable = true
+                isClickable = true
+                isFocusable = true
+                radius = px(16).toFloat()
+                strokeWidth = px(1)
+                cardElevation = 0f
             }
-            return Holder(box)
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(px(12), px(12), px(8), px(12))
+            }
+            val icon = ImageView(ctx).apply {
+                tag = "icon"
+                layoutParams = LinearLayout.LayoutParams(px(44), px(44))
+            }
+            val texts = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = px(12) }
+            }
+            fun line(tagName: String, size: Float, bold: Boolean, max: Int) = TextView(ctx).apply {
+                tag = tagName
+                textSize = size
+                maxLines = max
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            }
+            val app = line("app", 12f, false, 1)
+            val sender = line("sender", 16f, true, 1)
+            val text = line("text", 13f, false, 2)
+            app.setTextColor(MaterialColors.getColor(card, androidx.appcompat.R.attr.colorPrimary))
+            text.setTextColor(MaterialColors.getColor(card, com.google.android.material.R.attr.colorOnSurfaceVariant))
+            texts.addView(app); texts.addView(sender); texts.addView(text)
+            // Shows the state only: the whole card is what's tapped.
+            val box = MaterialCheckBox(ctx).apply {
+                tag = "box"
+                isClickable = false
+                isFocusable = false
+            }
+            row.addView(icon); row.addView(texts); row.addView(box)
+            card.addView(row)
+            return Holder(card)
         }
 
         override fun getItemCount() = rows.size
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val row = rows[position]
-            holder.box.setOnCheckedChangeListener(null)
-            holder.box.text = listOf(row.app + " · " + row.notification.title, row.text)
-                .filter { it.isNotBlank() }.joinToString("\n")
-            holder.box.isChecked = row.notification in chosen
-            holder.box.setOnCheckedChangeListener { _, on ->
+            val pm = packageManager
+            holder.icon.setImageDrawable(try { pm.getApplicationIcon(row.notification.pkg) } catch (e: Exception) { null })
+            holder.app.text = row.app
+            holder.sender.text = row.notification.title
+            holder.text.text = row.text
+            holder.text.visibility = if (row.text.isBlank()) android.view.View.GONE else android.view.View.VISIBLE
+            val checked = row.notification in chosen
+            holder.card.setOnClickListener(null)
+            holder.card.isChecked = checked
+            holder.box.isChecked = checked
+            holder.card.setOnClickListener {
+                val on = !(row.notification in chosen)
                 if (on) chosen += row.notification else chosen -= row.notification
+                holder.card.isChecked = on
+                holder.box.isChecked = on
                 updateMenu()
             }
         }
