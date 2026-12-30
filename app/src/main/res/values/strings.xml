@@ -206,4 +206,5 @@
     <string name="from_notifications_empty">There are no open notifications now.</string>
     <string name="from_notifications_no_access">Flash can’t see notifications: turn on its notification access.</string>
     <string name="from_notifications_create">Create alerts</string>
+    <string name="from_notifications_create_count">Create %1$d alerts</string>
 </resources>

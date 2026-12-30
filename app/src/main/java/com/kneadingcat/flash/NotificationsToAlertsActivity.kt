@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
 
 /**
@@ -36,6 +37,7 @@ class NotificationsToAlertsActivity : AppCompatActivity() {
     private lateinit var list: RecyclerView
     private lateinit var empty: TextView
     private lateinit var toolbar: MaterialToolbar
+    private lateinit var create: MaterialButton
 
     private val editor = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) openNext() else { queue.clear(); updateMenu() }
@@ -49,10 +51,6 @@ class NotificationsToAlertsActivity : AppCompatActivity() {
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         toolbar.setNavigationOnClickListener { finish() }
-        toolbar.inflateMenu(R.menu.menu_notifications_to_alerts)
-        toolbar.setOnMenuItemClickListener { item ->
-            if (item.itemId == R.id.action_create_alerts) { createAlerts(); true } else false
-        }
 
         val root = findViewById<ViewGroup>(R.id.notifications_root)
         val appBar = findViewById<AppBarLayout>(R.id.appBarLayout)
@@ -67,6 +65,8 @@ class NotificationsToAlertsActivity : AppCompatActivity() {
         list.layoutManager = LinearLayoutManager(this)
         list.adapter = Adapter()
         empty = findViewById(R.id.tvNotificationsEmpty)
+        create = findViewById(R.id.btnCreateAlerts)
+        create.setOnClickListener { createAlerts() }
     }
 
     override fun onResume() {
@@ -111,7 +111,9 @@ class NotificationsToAlertsActivity : AppCompatActivity() {
     } catch (e: Exception) { pkg }
 
     private fun updateMenu() {
-        toolbar.menu.findItem(R.id.action_create_alerts)?.isEnabled = chosen.isNotEmpty() && queue.isEmpty()
+        create.isEnabled = chosen.isNotEmpty() && queue.isEmpty()
+        create.text = if (chosen.isEmpty()) getString(R.string.from_notifications_create)
+        else getString(R.string.from_notifications_create_count, chosen.size)
     }
 
     private fun createAlerts() {
