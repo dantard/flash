@@ -29,6 +29,9 @@
         android:theme="@style/Theme.FlashNotify">
 
         <activity android:name=".HistoryActivity" android:label="@string/history_title" />
+        <activity
+            android:name=".NotificationsToAlertsActivity"
+            android:label="@string/from_notifications_title" />
         <activity android:name=".AboutActivity" android:label="@string/about_title" />
         <activity android:name=".SettingsActivity" android:label="@string/label_settings" />
         <activity android:name=".AppPickerActivity" android:label="@string/label_select_app" />

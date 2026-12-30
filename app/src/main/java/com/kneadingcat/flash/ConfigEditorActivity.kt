@@ -239,6 +239,10 @@ class ConfigEditorActivity : AppCompatActivity() {
             lastPickedUri = soundUri
             speakName = prefs.getBoolean("${configId}_speak_name", false)
         } else {
+            // Opened from the notifications: the app and the senders are already there.
+            intent.getStringArrayExtra(NotificationsToAlertsActivity.EXTRA_PACKAGES)
+                ?.let { apps.addAll(it.filter { p -> appLabel(p) != null }) }
+            etFrom.setText(intent.getStringExtra(NotificationsToAlertsActivity.EXTRA_FROM).orEmpty())
             cbFlash.isChecked = true
             cbVibration.isChecked = false
             cbSound.isChecked = false

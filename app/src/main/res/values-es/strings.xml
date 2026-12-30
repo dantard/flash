@@ -200,4 +200,10 @@
         <item quantity="one">%d app seleccionada</item>
         <item quantity="other">%d apps seleccionadas</item>
     </plurals>
+    <string name="from_notifications_menu">Convertir notificaciones en alertas</string>
+    <string name="from_notifications_title">Notificaciones a alertas</string>
+    <string name="from_notifications_hint">Marca las notificaciones abiertas para crear una alerta por app. Podrás ajustar cada una antes de guardar.</string>
+    <string name="from_notifications_empty">No hay notificaciones abiertas ahora.</string>
+    <string name="from_notifications_no_access">Flash no puede ver las notificaciones: activa su acceso a notificaciones.</string>
+    <string name="from_notifications_create">Crear alertas</string>
 </resources>

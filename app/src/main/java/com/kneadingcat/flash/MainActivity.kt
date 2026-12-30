@@ -105,6 +105,7 @@ class MainActivity : AppCompatActivity() {
             when (item.itemId) {
                 R.id.action_settings -> { startActivity(Intent(this, SettingsActivity::class.java)); true }
                 R.id.action_about -> { startActivity(Intent(this, AboutActivity::class.java)); true }
+                R.id.action_from_notifications -> { startActivity(Intent(this, NotificationsToAlertsActivity::class.java)); true }
                 R.id.action_history -> { adapter.selectedConfigs.firstOrNull()?.let { openHistory(it) }; true }
                 R.id.action_delete -> { confirmDelete(adapter.selectedConfigs); true }
                 else -> false

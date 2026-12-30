@@ -200,4 +200,10 @@
         <item quantity="one">%d app selected</item>
         <item quantity="other">%d apps selected</item>
     </plurals>
+    <string name="from_notifications_menu">Turn notifications into alerts</string>
+    <string name="from_notifications_title">Notifications to alerts</string>
+    <string name="from_notifications_hint">Tick the open notifications to make an alert for each app. You can adjust each one before saving.</string>
+    <string name="from_notifications_empty">There are no open notifications now.</string>
+    <string name="from_notifications_no_access">Flash can’t see notifications: turn on its notification access.</string>
+    <string name="from_notifications_create">Create alerts</string>
 </resources>
