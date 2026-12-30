@@ -125,6 +125,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         adapter.setFields(CardFields.from(this)) // settings may have changed it
+        loadConfigs() // alerts may have been made elsewhere, e.g. from the notifications
         refreshHeader() // the tile may have changed it
         checkSetup()
     }
