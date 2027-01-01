@@ -207,5 +207,27 @@
     <string name="from_notifications_no_access">Flash no puede ver las notificaciones: activa su acceso a notificaciones.</string>
     <string name="from_notifications_create">Crear alertas</string>
     <string name="from_notifications_create_count">Crear %1$d alertas</string>
-    <string name="blink_channel">Parpadeo de pantalla</string>
+    <string name="perm_post_notif">Mostrar notificaciones de Flash</string>
+    <string name="perm_post_notif_ok">Permitidas</string>
+    <string name="perm_post_notif_missing">Desactivadas: la pantalla no puede encenderse</string>
+    <string name="perm_turn_on">Encender la pantalla</string>
+    <string name="perm_turn_on_ok">Permitido</string>
+    <string name="perm_turn_on_missing">Sin él la pantalla no se enciende con las alertas</string>
+    <string name="wake_channel">Encender la pantalla</string>
+    <string name="perm_turn_off">Apagar la pantalla tras la alerta</string>
+    <string name="perm_turn_off_missing">Opcional: si no, se apaga sola más tarde</string>
+    <string name="screen_off_label">Flash: apagar la pantalla</string>
+    <string name="screen_off_desc">Vuelve a apagar la pantalla después de que Flash la encienda para avisarte, y evita que las notificaciones la tapen. No puede ver ni leer lo que hay en pantalla.</string>
+    <string name="perms_all_ok">Todos activos</string>
+    <plurals name="perms_missing">
+        <item quantity="one">Falta %d por activar</item>
+        <item quantity="other">Faltan %d por activar</item>
+    </plurals>
+    <string name="state_open">Desplegado</string>
+    <string name="state_closed">Plegado</string>
+    <string name="section_screen">Pantalla</string>
+    <string name="light_screen">Encender la pantalla</string>
+    <string name="light_screen_helper">Si la pantalla está apagada, un mensaje muestra un momento la app y quién escribe.</string>
+    <string name="light_screen_not_allowed">Falta un permiso para encender la pantalla</string>
+    <string name="chip_light_screen">Enciende la pantalla</string>
 </resources>

@@ -476,6 +476,46 @@
                     app:icon="@drawable/ic_play" />
             </LinearLayout>
 
+            <!-- Lighting the screen: apart from the outputs above, as it has no pattern -->
+            <TextView
+                style="@style/SectionLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/section_screen" />
+
+            <com.google.android.material.card.MaterialCardView
+                style="?attr/materialCardViewFilledStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardCornerRadius="24dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="12dp">
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/cbLightScreen"
+                        android:layout_width="match_parent"
+                        android:layout_height="56dp"
+                        android:drawableStart="@drawable/ic_light_screen"
+                        android:drawablePadding="16dp"
+                        android:drawableTint="?attr/colorOnSurfaceVariant"
+                        android:text="@string/light_screen"
+                        android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/light_screen_helper"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- Active hours -->
             <TextView
                 style="@style/SectionLabel"

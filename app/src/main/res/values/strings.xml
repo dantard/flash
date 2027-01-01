@@ -207,5 +207,27 @@
     <string name="from_notifications_no_access">Flash can’t see notifications: turn on its notification access.</string>
     <string name="from_notifications_create">Create alerts</string>
     <string name="from_notifications_create_count">Create %1$d alerts</string>
-    <string name="blink_channel">Screen blink</string>
+    <string name="perm_post_notif">Show Flash notifications</string>
+    <string name="perm_post_notif_ok">Allowed</string>
+    <string name="perm_post_notif_missing">Off: the screen can\'t light up</string>
+    <string name="perm_turn_on">Turn the screen on</string>
+    <string name="perm_turn_on_ok">Allowed</string>
+    <string name="perm_turn_on_missing">Without it the screen doesn\'t light up when it\'s off</string>
+    <string name="wake_channel">Light the screen</string>
+    <string name="perm_turn_off">Turn the screen off after an alert</string>
+    <string name="perm_turn_off_missing">Optional: otherwise it goes off by itself later</string>
+    <string name="screen_off_label">Flash: turn the screen off</string>
+    <string name="screen_off_desc">Turns the screen off again after Flash lights it for an alert, and keeps notifications from covering it. It can\'t see or read what\'s on the screen.</string>
+    <string name="perms_all_ok">All active</string>
+    <plurals name="perms_missing">
+        <item quantity="one">%d not active</item>
+        <item quantity="other">%d not active</item>
+    </plurals>
+    <string name="state_open">Expanded</string>
+    <string name="state_closed">Collapsed</string>
+    <string name="section_screen">Screen</string>
+    <string name="light_screen">Light up the screen</string>
+    <string name="light_screen_helper">If the screen is off, a message shows the app and who wrote for a moment.</string>
+    <string name="light_screen_not_allowed">A permission is missing to light up the screen</string>
+    <string name="chip_light_screen">Lights the screen</string>
 </resources>

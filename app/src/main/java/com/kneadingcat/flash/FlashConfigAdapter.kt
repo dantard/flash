@@ -117,7 +117,7 @@ class FlashConfigAdapter(
         holder.chipGroup.removeAllViews()
         fun chip(text: String, icon: Int) = holder.chipGroup.addView(makeChip(holder.chipGroup, text, icon))
         // No output at all: the alert only logs its messages.
-        if (!config.useFlash && !config.useVibration && !config.useSound && !config.readMessage)
+        if (!config.useFlash && !config.useVibration && !config.useSound && !config.readMessage && !config.lightScreen)
             chip(ctx.getString(R.string.chip_silent), R.drawable.ic_history)
         if (config.useFlash) chip(ctx.getString(R.string.flash), R.drawable.ic_flash)
         if (config.useVibration) chip(ctx.getString(R.string.chip_vibrate), R.drawable.ic_vibration)
@@ -127,6 +127,7 @@ class FlashConfigAdapter(
             R.drawable.ic_volume
         )
         if (config.readMessage && config.apps.isNotEmpty()) chip(ctx.getString(R.string.chip_read_message), R.drawable.ic_voice)
+        if (config.lightScreen && config.apps.isNotEmpty()) chip(ctx.getString(R.string.chip_light_screen), R.drawable.ic_light_screen)
         // Active hours only when limited; all day is the default and goes unsaid.
         if (!(config.startTime == "00:00" && config.endTime == "23:59"))
             chip("${config.startTime}–${config.endTime}", R.drawable.ic_schedule)
@@ -245,6 +246,7 @@ class FlashConfigAdapter(
             else -> R.drawable.ic_beep to ctx.getString(R.string.chip_beep, config.toneHz)
         }
         if (config.readMessage && config.apps.isNotEmpty()) outputs += R.drawable.ic_voice to ctx.getString(R.string.chip_read_message)
+        if (config.lightScreen && config.apps.isNotEmpty()) outputs += R.drawable.ic_light_screen to ctx.getString(R.string.chip_light_screen)
         if (outputs.isEmpty()) outputs += R.drawable.ic_history to ctx.getString(R.string.chip_silent)
         holder.lineOutputIcons.removeAllViews()
         val d = ctx.resources.displayMetrics.density

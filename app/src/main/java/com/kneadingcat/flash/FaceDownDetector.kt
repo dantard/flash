@@ -28,12 +28,9 @@ class FaceDownDetector(context: Context) {
     private val sensor: Sensor? =
         sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-    /**
-     * Calls [onResult] on the main thread with the position: face down, or face up (screen to the sky,
-     * see [FACE_UP_Z]). Without the sensor it reports face down, so alerts aren't blocked.
-     */
-    fun check(onResult: (faceDown: Boolean, faceUp: Boolean) -> Unit) {
-        val s = sensor ?: return onResult(true, false)
+    /** Calls [onResult] on the main thread. If the phone has no such sensor, reports true (don't block alerts). */
+    fun check(onResult: (faceDown: Boolean) -> Unit) {
+        val s = sensor ?: return onResult(true)
 
         // Keep the CPU awake for the short measurement (alarm-triggered repeats may run while asleep).
         val wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FlashNotify::FaceDown")
@@ -51,9 +48,8 @@ class FaceDownDetector(context: Context) {
             if (wakeLock.isHeld) wakeLock.release()
             // No readings in time: don't block the alert.
             val faceDown = zs.isEmpty() || zs.average() < FACE_DOWN_Z
-            val faceUp = zs.isNotEmpty() && zs.average() > FACE_UP_Z
             Log.d(TAG, "z=${if (zs.isEmpty()) "n/a" else "%.1f".format(zs.average())} faceDown=$faceDown (${zs.size} samples)")
-            onResult(faceDown, faceUp)
+            onResult(faceDown)
         }
 
         listener = object : SensorEventListener {
@@ -66,7 +62,7 @@ class FaceDownDetector(context: Context) {
 
         if (!sensorManager.registerListener(listener, s, SensorManager.SENSOR_DELAY_GAME, handler)) {
             if (wakeLock.isHeld) wakeLock.release()
-            return onResult(true, false)
+            return onResult(true)
         }
         handler.postAtTime({ finish() }, this, android.os.SystemClock.uptimeMillis() + TIMEOUT_MS)
     }
@@ -77,7 +73,5 @@ class FaceDownDetector(context: Context) {
         private const val TIMEOUT_MS = 500L
         /** About 45° or more past horizontal, screen down. */
         private const val FACE_DOWN_Z = -7f
-        /** About 45° or more past horizontal, screen up. */
-        private const val FACE_UP_Z = 7f
     }
 }

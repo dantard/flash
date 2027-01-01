@@ -14,6 +14,9 @@ import android.provider.Settings
 import android.view.ViewGroup
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import android.Manifest
+import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -51,10 +54,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        // Android 13+: without this permission Flash can't post any notification.
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this,
+                Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
 
         val root = findViewById<ViewGroup>(R.id.main_root)
         val rvConfigs = findViewById<RecyclerView>(R.id.rvConfigs)
@@ -215,7 +225,8 @@ class MainActivity : AppCompatActivity() {
 
             configs.add(FlashConfig(id, apps, callApps, pattern, filterText, fromFilter, startTime, endTime, isEnabled, useFlash, useVibration, useSound, toneHz, repeatMinutes, soundUri, speakName,
                 prefs.getString("${id}_nickname", "") ?: "",
-                prefs.getBoolean("${id}_read_message", false)))
+                prefs.getBoolean("${id}_read_message", false),
+                prefs.getBoolean("${id}_light_screen", false)))
         }
         // By person; "anyone" alerts after, ordered by their first app.
         configs.sortWith(compareBy<FlashConfig> { it.nickname.isEmpty() && it.senders.isEmpty() }
@@ -304,7 +315,7 @@ class MainActivity : AppCompatActivity() {
         ids.remove(id)
         prefs.edit().apply {
             putStringSet("config_ids", ids)
-            listOf("package", "packages", "call_packages", "call_repeat", "group_msgs", "read_message", "nickname", "filter", "from", "pattern", "start_time", "end_time", "enabled",
+            listOf("package", "packages", "call_packages", "call_repeat", "group_msgs", "read_message", "light_screen", "nickname", "filter", "from", "pattern", "start_time", "end_time", "enabled",
                 "use_flash", "use_vibration", "use_sound", "tone_hz", "sound_uri", "speak_name",
                 "screen_off_only", "repeat_min").forEach { remove("${id}_$it") }
             apply()

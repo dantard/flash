@@ -21,8 +21,16 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var rowScreenOff: View
     private lateinit var rowNotif: View
+    private lateinit var rowPostNotif: View
+    private lateinit var rowTurnOn: View
+    private lateinit var rowTurnOff: View
     private lateinit var rowBattery: View
     private lateinit var rowExact: View
+    private lateinit var rowPermissions: View
+    private lateinit var permissionRows: View
+    private var permissionsOpen = false
+    private var missingPermissions = 0
+    private var lightsScreen = false
     private val previewManager by lazy { FlashManager(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,8 +53,18 @@ class SettingsActivity : AppCompatActivity() {
 
         rowScreenOff = findViewById(R.id.rowScreenOff)
         rowNotif = findViewById(R.id.rowNotifAccess)
+        rowPostNotif = findViewById(R.id.rowPostNotif)
+        rowTurnOn = findViewById(R.id.rowTurnOn)
+        rowTurnOff = findViewById(R.id.rowTurnOff)
+        if (android.os.Build.VERSION.SDK_INT < 28) rowTurnOff.visibility = View.GONE
+        if (android.os.Build.VERSION.SDK_INT < 34) rowTurnOn.visibility = View.GONE
         rowBattery = findViewById(R.id.rowBattery)
         rowExact = findViewById(R.id.rowExactAlarm)
+        rowPermissions = findViewById(R.id.rowPermissions)
+        permissionRows = findViewById(R.id.permissionRows)
+        rowPermissions.findViewById<View>(R.id.rowArrow).visibility = View.VISIBLE
+        rowPermissions.setOnClickListener { showPermissions(!permissionsOpen) }
+        showPermissions(savedInstanceState?.getBoolean(KEY_PERMISSIONS_OPEN) == true)
 
         // Screen-off switch row
         setRow(rowScreenOff, R.drawable.ic_screen_off, getString(R.string.set_screen_off),
@@ -88,6 +106,14 @@ class SettingsActivity : AppCompatActivity() {
         setupFlashAndSound()
 
         rowNotif.setOnClickListener { open(Permissions.notificationAccessIntent()) }
+        rowTurnOff.setOnClickListener { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        rowTurnOn.setOnClickListener {
+            open(Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", android.net.Uri.parse("package:$packageName")),
+                Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT"))
+        }
+        rowPostNotif.setOnClickListener {
+            open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        }
         rowBattery.setOnClickListener {
             open(Permissions.batteryIntent(this), Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
@@ -96,16 +122,57 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshPermissions()
+    }
+
+    private fun refreshPermissions() {
         // Statuses may have changed in system settings.
+        missingPermissions = 0
+        lightsScreen = FlashConfig.anyLightsScreen(this)
         setPermissionRow(rowNotif, R.drawable.ic_notifications, getString(R.string.perm_notif),
             Permissions.hasNotificationAccess(this),
             getString(R.string.perm_notif_ok), getString(R.string.perm_notif_missing))
+        setPermissionRow(rowPostNotif, R.drawable.ic_notifications, getString(R.string.perm_post_notif),
+            androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled(),
+            getString(R.string.perm_post_notif_ok), getString(R.string.perm_post_notif_missing))
+        setPermissionRow(rowTurnOn, R.drawable.ic_screen_off, getString(R.string.perm_turn_on),
+            ScreenBlink.canLight(this),
+            getString(R.string.perm_turn_on_ok), getString(R.string.perm_turn_on_missing))
+        setPermissionRow(rowTurnOff, R.drawable.ic_screen_off, getString(R.string.perm_turn_off),
+            ScreenOffService.isEnabled(this),
+            getString(R.string.perm_turn_on_ok), getString(R.string.perm_turn_off_missing))
         setPermissionRow(rowBattery, R.drawable.ic_battery, getString(R.string.perm_battery),
             Permissions.isBatteryUnrestricted(this),
             getString(R.string.perm_battery_ok), getString(R.string.perm_battery_missing))
         setPermissionRow(rowExact, R.drawable.ic_repeat, getString(R.string.perm_exact),
             Permissions.canScheduleExactAlarms(this),
             getString(R.string.perm_exact_ok), getString(R.string.perm_exact_missing))
+        setPermissionsHeader()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_PERMISSIONS_OPEN, permissionsOpen)
+    }
+
+    private fun showPermissions(open: Boolean) {
+        permissionsOpen = open
+        permissionRows.visibility = if (open) View.VISIBLE else View.GONE
+        rowPermissions.findViewById<View>(R.id.rowArrow).rotation = if (open) 180f else 0f
+        ViewCompat.setStateDescription(rowPermissions, getString(if (open) R.string.state_open else R.string.state_closed))
+    }
+
+    /** The folded list's header: an exclamation mark unless everything in it is allowed. */
+    private fun setPermissionsHeader() {
+        val missing = missingPermissions
+        setRow(rowPermissions, R.drawable.ic_shield, getString(R.string.settings_permissions),
+            if (missing == 0) getString(R.string.perms_all_ok)
+            else resources.getQuantityString(R.plurals.perms_missing, missing, missing))
+        val status = rowPermissions.findViewById<ImageView>(R.id.rowStatus)
+        status.visibility = if (missing == 0) View.GONE else View.VISIBLE
+        status.setImageResource(R.drawable.ic_error)
+        status.imageTintList = ColorStateList.valueOf(
+            MaterialColors.getColor(rowPermissions, androidx.appcompat.R.attr.colorError))
     }
 
     private fun setupFlashAndSound() {
@@ -179,6 +246,10 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun setPermissionRow(row: View, icon: Int, title: String, granted: Boolean, ok: String, missing: String) {
+        // Those for lighting the screen only matter if some alert does it.
+        val needed = row.visibility == View.VISIBLE &&
+            (lightsScreen || row !in listOf(rowTurnOn, rowTurnOff, rowPostNotif))
+        if (!granted && needed) missingPermissions++
         setRow(row, icon, title, if (granted) ok else getString(R.string.tap_to_allow, missing))
         val status = row.findViewById<ImageView>(R.id.rowStatus)
         status.visibility = View.VISIBLE
@@ -193,5 +264,9 @@ class SettingsActivity : AppCompatActivity() {
         try { startActivity(intent) } catch (e: Exception) {
             fallback?.let { try { startActivity(it) } catch (_: Exception) {} }
         }
+    }
+
+    private companion object {
+        const val KEY_PERMISSIONS_OPEN = "permissions_open"
     }
 }

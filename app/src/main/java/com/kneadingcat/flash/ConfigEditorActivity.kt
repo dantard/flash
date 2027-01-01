@@ -60,6 +60,7 @@ class ConfigEditorActivity : AppCompatActivity() {
     private lateinit var cbCallRepeat: CompoundButton
     private lateinit var cbGroupMessages: CompoundButton
     private lateinit var cbReadMessage: CompoundButton
+    private lateinit var cbLightScreen: CompoundButton
     /** Asked once per editor session, when the phone app is added to Calls. */
     private var phonePermissionAsked = false
 
@@ -175,6 +176,7 @@ class ConfigEditorActivity : AppCompatActivity() {
         cbCallRepeat = findViewById(R.id.cbCallRepeat)
         cbGroupMessages = findViewById(R.id.cbGroupMessages)
         cbReadMessage = findViewById(R.id.cbReadMessage)
+        cbLightScreen = findViewById(R.id.cbLightScreen)
         btnPhonePermission.setOnClickListener { askPhonePermission(fromButton = true) }
         etNickname = findViewById(R.id.etNickname)
         etFilter = findViewById(R.id.etFilter)
@@ -214,6 +216,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             cbCallRepeat.isChecked = prefs.getBoolean("${configId}_call_repeat", true)
             cbGroupMessages.isChecked = prefs.getBoolean("${configId}_group_msgs", true)
             cbReadMessage.isChecked = prefs.getBoolean("${configId}_read_message", false)
+            cbLightScreen.isChecked = prefs.getBoolean("${configId}_light_screen", false)
             etNickname.setText(prefs.getString("${configId}_nickname", ""))
             etFilter.setText(prefs.getString("${configId}_filter", ""))
             etFrom.setText(prefs.getString("${configId}_from", ""))
@@ -253,6 +256,7 @@ class ConfigEditorActivity : AppCompatActivity() {
         setupToneSlider()
         setupSoundType()
         setupRepeat()
+        setupLightScreen()
 
         if (configId == null) supportActionBar?.title = getString(R.string.editor_title_new)
         btnStart.text = getString(R.string.time_from, startTime)
@@ -375,13 +379,25 @@ class ConfigEditorActivity : AppCompatActivity() {
 
     /** Everything the user can edit, to detect unsaved changes. */
     private fun currentState(): String = listOf(
-        etNickname.text.toString(), apps.joinToString(","), callApps.joinToString(","), cbCallRepeat.isChecked, cbGroupMessages.isChecked, cbReadMessage.isChecked, etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
+        etNickname.text.toString(), apps.joinToString(","), callApps.joinToString(","), cbCallRepeat.isChecked, cbGroupMessages.isChecked, cbReadMessage.isChecked, cbLightScreen.isChecked, etFilter.text.toString(), etFrom.text.toString(), selectedPattern.pattern, startTime, endTime,
         cbFlash.isChecked, cbVibration.isChecked, cbSound.isChecked, sliderTone.value.toInt(), soundUri,
         speakName, repeatMinutes
     ).joinToString("|")
 
     // A new alert is not stored until saved, so always ask.
     private fun hasUnsavedChanges() = configId == null || currentState() != initialState
+
+    private fun setupLightScreen() {
+        cbLightScreen.setOnCheckedChangeListener { _, checked ->
+            val allowed = ScreenBlink.canLight(this) &&
+                androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
+            if (checked && !allowed) {
+                Snackbar.make(cbLightScreen, R.string.light_screen_not_allowed, Snackbar.LENGTH_LONG)
+                    .setAction(R.string.label_settings) { startActivity(Intent(this, SettingsActivity::class.java)) }
+                    .show()
+            }
+        }
+    }
 
     private fun confirmDiscard() {
         MaterialAlertDialogBuilder(this)
@@ -416,6 +432,7 @@ class ConfigEditorActivity : AppCompatActivity() {
             putBoolean("${id}_call_repeat", cbCallRepeat.isChecked)
             putBoolean("${id}_group_msgs", cbGroupMessages.isChecked)
             putBoolean("${id}_read_message", cbReadMessage.isChecked)
+            putBoolean("${id}_light_screen", cbLightScreen.isChecked)
             putString("${id}_nickname", etNickname.text.toString().trim())
             putString("${id}_filter", filter)
             putString("${id}_from", etFrom.text.toString().trim())

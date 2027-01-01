@@ -1,5 +1,6 @@
 package com.kneadingcat.flash
 
+import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.drawable.Drawable
 import java.util.UUID
@@ -30,7 +31,9 @@ data class FlashConfig(
     /** Name shown in the list; empty = the contacts' names. */
     var nickname: String = "",
     /** Read the message aloud after the alert. */
-    var readMessage: Boolean = false
+    var readMessage: Boolean = false,
+    /** With the screen off, light it to show who wrote (messages only). */
+    var lightScreen: Boolean = false
 ) {
     /** The pattern drives flash, vibration and the beep; a tone or the spoken name ignores it. */
     val usesPattern: Boolean get() = useFlash || useVibration || (useSound && soundUri.isEmpty() && !speakName)
@@ -41,6 +44,11 @@ data class FlashConfig(
     val sampleName: String get() = senders.firstOrNull() ?: (apps + callApps).firstOrNull()?.name ?: ""
 
     companion object {
+        fun anyLightsScreen(context: Context): Boolean {
+            val prefs = context.getSharedPreferences("FlashPrefs", Context.MODE_PRIVATE)
+            return prefs.getStringSet("config_ids", emptySet()).orEmpty().any { prefs.getBoolean("${it}_light_screen", false) }
+        }
+
         fun splitNames(s: String): List<String> = s.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
         /**

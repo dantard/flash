@@ -167,17 +167,11 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <TextView
-                style="@style/SectionLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:text="@string/settings_permissions" />
-
             <com.google.android.material.card.MaterialCardView
                 style="?attr/materialCardViewFilledStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
                 app:cardCornerRadius="24dp">
 
                 <LinearLayout
@@ -185,9 +179,22 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                    <include android:id="@+id/rowNotifAccess" layout="@layout/item_setting_row" />
-                    <include android:id="@+id/rowBattery" layout="@layout/item_setting_row" />
-                    <include android:id="@+id/rowExactAlarm" layout="@layout/item_setting_row" />
+                    <include android:id="@+id/rowPermissions" layout="@layout/item_setting_row" />
+
+                    <LinearLayout
+                        android:id="@+id/permissionRows"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <include android:id="@+id/rowNotifAccess" layout="@layout/item_setting_row" />
+                        <include android:id="@+id/rowPostNotif" layout="@layout/item_setting_row" />
+                        <include android:id="@+id/rowTurnOn" layout="@layout/item_setting_row" />
+                        <include android:id="@+id/rowTurnOff" layout="@layout/item_setting_row" />
+                        <include android:id="@+id/rowBattery" layout="@layout/item_setting_row" />
+                        <include android:id="@+id/rowExactAlarm" layout="@layout/item_setting_row" />
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>

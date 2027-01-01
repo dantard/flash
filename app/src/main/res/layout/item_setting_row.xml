@@ -53,4 +53,14 @@
         android:layout_marginStart="12dp"
         android:importantForAccessibility="no"
         android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/rowArrow"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginStart="8dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        app:srcCompat="@drawable/ic_arrow_drop_down"
+        app:tint="?attr/colorOnSurfaceVariant" />
 </LinearLayout>

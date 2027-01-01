@@ -36,7 +36,7 @@ class FlashNotificationService : NotificationListenerService() {
     /** Pending "repeat until seen" alerts, by notification key. */
     private val repeats = HashMap<String, Repeat>()
 
-    private class Repeat(val config: FlashConfigData, val name: String, var count: Int = 0)
+    private class Repeat(val config: FlashConfigData, val name: String, val pkg: String, var count: Int = 0)
 
     /** When the screen last turned on (elapsedRealtime). */
     @Volatile private var screenOnAt = 0L
@@ -185,7 +185,7 @@ class FlashNotificationService : NotificationListenerService() {
         })
 
         // Silent config (no flash, vibration, sound or reading): only logged above.
-        if (!config.useFlash && !config.useVibration && !config.useSound && !config.readMessage) return
+        if (!config.useFlash && !config.useVibration && !config.useSound && !config.readMessage && !config.lightScreen) return
         // A ringing call's alert has priority (a message would cut its loop).
         if (ringingCallKey != null) return
 
@@ -211,10 +211,10 @@ class FlashNotificationService : NotificationListenerService() {
             fresh.joinToString(". ") { it.text.trim() }.take(MAX_READ_CHARS).ifBlank { null }
                 ?.let { if (config.useSound && config.speakName) it else getString(R.string.read_with_name, name, it) }
         else null
-        playIfPositionAllows(config, name, readText)
+        playIfPositionAllows(config, name, sbn.packageName, readText)
 
         if (config.repeatMinutes > 0) {
-            repeats[sbn.key] = Repeat(config, name)
+            repeats[sbn.key] = Repeat(config, name, sbn.packageName)
             scheduleRepeat(sbn.key, config.repeatMinutes)
         }
     }
@@ -230,19 +230,19 @@ class FlashNotificationService : NotificationListenerService() {
      * With "only when face down" on, read the orientation now (sensor on for a moment, then off)
      * and alert only if the phone is lying screen-down. Otherwise alert straight away.
      */
-    private fun playIfPositionAllows(c: FlashConfigData, name: String, readText: String? = null) {
-        if (!AlertState.isFaceDownOnly(this) && !c.useFlash) return play(c, name, readText)
-        // Face up with the flash on: the screen flashes instead of the light, through a short notification.
-        faceDownDetector.check { faceDown, faceUp ->
-            if (AlertState.isFaceDownOnly(this) && !faceDown) { Log.d(TAG, "Not face down: skipping alert"); return@check }
-            play(c, name, readText, screenFlash = faceUp && c.useFlash)
+    private fun playIfPositionAllows(c: FlashConfigData, name: String, pkg: String, readText: String? = null) {
+        fun alert() {
+            play(c, name, readText)
+            if (c.lightScreen) ScreenBlink.fire(this, pkg, name)
+        }
+        if (!AlertState.isFaceDownOnly(this)) return alert()
+        faceDownDetector.check { faceDown ->
+            if (faceDown) alert() else Log.d(TAG, "Not face down: skipping alert")
         }
     }
 
-    /** [screenFlash]: the screen blinks (see ScreenBlink) and the light stays off. */
-    private fun play(c: FlashConfigData, name: String, readText: String? = null, screenFlash: Boolean = false) {
-        if (screenFlash) ScreenBlink.fire(this)
-        flashManager.playPattern(c.pattern, c.useFlash && !screenFlash, c.useVibration, c.useSound, c.toneHz, c.soundUri,
+    private fun play(c: FlashConfigData, name: String, readText: String? = null) {
+        flashManager.playPattern(c.pattern, c.useFlash, c.useVibration, c.useSound, c.toneHz, c.soundUri,
             if (c.speakName) name else null, readText)
     }
 
@@ -395,7 +395,7 @@ class FlashNotificationService : NotificationListenerService() {
         callFlashStartedAt = SystemClock.elapsedRealtime()
         // Face down is checked once, when the call starts.
         if (AlertState.isFaceDownOnly(this)) {
-            faceDownDetector.check { faceDown, _ ->
+            faceDownDetector.check { faceDown ->
                 if (faceDown) callFlashLoop(sbn.key) else { Log.d(TAG, "Not face down: no call alert"); stopCallFlash("not face down") }
             }
         } else callFlashLoop(sbn.key)
@@ -465,7 +465,7 @@ class FlashNotificationService : NotificationListenerService() {
 
         // Screen on but locked (e.g. lit by another notification): skip this round if required.
         if (!(AlertState.isScreenOffOnly(this) && isScreenInUse()) &&
-            !(AlertState.isDndOnly(this) && !AlertState.isDndOn(this))) playIfPositionAllows(c, repeat.name)
+            !(AlertState.isDndOnly(this) && !AlertState.isDndOn(this))) playIfPositionAllows(c, repeat.name, repeat.pkg)
 
         repeat.count++
         if (repeat.count < MAX_REPEATS) scheduleRepeat(key, c.repeatMinutes)
@@ -541,7 +541,9 @@ class FlashNotificationService : NotificationListenerService() {
         /** Messages written in a group count (else only private chats). */
         val groupMessages: Boolean,
         /** Read the new message(s) aloud after the alert. */
-        val readMessage: Boolean
+        val readMessage: Boolean,
+        /** With the screen off, light it to show who wrote. */
+        val lightScreen: Boolean
     ) {
         companion object {
             fun load(prefs: android.content.SharedPreferences, id: String) = FlashConfigData(
@@ -560,7 +562,8 @@ class FlashNotificationService : NotificationListenerService() {
                 repeatMinutes = prefs.getInt("${id}_repeat_min", 0),
                 callRepeat = prefs.getBoolean("${id}_call_repeat", true),
                 groupMessages = prefs.getBoolean("${id}_group_msgs", true),
-                readMessage = prefs.getBoolean("${id}_read_message", false)
+                readMessage = prefs.getBoolean("${id}_read_message", false),
+                lightScreen = prefs.getBoolean("${id}_light_screen", false)
             )
         }
     }
